@@ -1,3 +1,5 @@
+import { trustedProxy } from "./request-origin.server";
+
 type NodeRequest = Request & {
   runtime?: { node?: { req?: { socket?: { remoteAddress?: string; encrypted?: boolean } } } };
 };
@@ -10,6 +12,14 @@ export function transporteADSeguro(request: Request) {
     const url = new URL(request.url);
     const origin = new URL(request.headers.get("origin") || request.url);
     const socket = (request as NodeRequest).runtime?.node?.req?.socket;
+    if (process.env.DEPLOYMENT_MODE === "platform") {
+      return (
+        trustedProxy(request) &&
+        request.headers.get("x-forwarded-proto") === "https" &&
+        origin.origin === process.env.APP_ORIGIN &&
+        origin.protocol === "https:"
+      );
+    }
     if (socket?.encrypted) return origin.protocol === "https:";
     const localPeer = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
       socket?.remoteAddress || "",

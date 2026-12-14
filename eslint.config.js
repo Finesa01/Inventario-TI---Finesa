@@ -14,6 +14,8 @@ export default tseslint.config(
       ".cache/**",
       ".tanstack/**",
       ".nitro/**",
+      "tmp/**",
+      "deploy/platform/vendor/**",
       "src/routeTree.gen.ts",
       "src/integrations/supabase/types.ts",
     ],

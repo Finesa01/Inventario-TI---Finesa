@@ -4,6 +4,10 @@ Plataforma corporativa integral para la gestión del ciclo de vida de activos te
 
 ## Documentación de la aplicación
 
+Repositorio oficial: [Finesa01/Inventario-TI---Finesa](https://github.com/Finesa01/Inventario-TI---Finesa).
+Los cambios para servidores se revisan y validan en GitHub; Plataforma despliega un commit aprobado
+siguiendo [Actualizaciones desde GitHub](docs/actualizaciones-github.md).
+
 Consulte el [índice de documentación](docs/README.md), revisado contra el código local el 24 de noviembre de 2026:
 
 - [Manual de usuario](docs/manual-usuario.md).

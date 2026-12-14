@@ -25,6 +25,8 @@ import { Route as AuthenticatedReabastecimientoRouteImport } from './routes/_aut
 import { Route as AuthenticatedReportesRouteImport } from './routes/_authenticated/reportes'
 import { Route as AuthenticatedUsuariosRouteImport } from './routes/_authenticated/usuarios'
 import { Route as FirmarTokenRouteImport } from './routes/firmar.$token'
+import { Route as HealthLiveRouteImport } from './routes/health.live'
+import { Route as HealthReadyRouteImport } from './routes/health.ready'
 import { Route as AuthenticatedActasIndexRouteImport } from './routes/_authenticated/actas.index'
 import { Route as AuthenticatedActasIdRouteImport } from './routes/_authenticated/actas.$id'
 import { Route as AuthenticatedActasNuevaRouteImport } from './routes/_authenticated/actas.nueva'
@@ -116,6 +118,16 @@ const FirmarTokenRoute = FirmarTokenRouteImport.update({
   path: '/firmar/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HealthLiveRoute = HealthLiveRouteImport.update({
+  id: '/health/live',
+  path: '/health/live',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HealthReadyRoute = HealthReadyRouteImport.update({
+  id: '/health/ready',
+  path: '/health/ready',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedActasIndexRoute = AuthenticatedActasIndexRouteImport.update({
   id: '/actas/',
   path: '/actas/',
@@ -171,6 +183,8 @@ export interface FileRoutesByFullPath {
   '/reportes': typeof AuthenticatedReportesRoute
   '/usuarios': typeof AuthenticatedUsuariosRoute
   '/firmar/$token': typeof FirmarTokenRoute
+  '/health/live': typeof HealthLiveRoute
+  '/health/ready': typeof HealthReadyRoute
   '/actas/$id': typeof AuthenticatedActasIdRoute
   '/actas/nueva': typeof AuthenticatedActasNuevaRoute
   '/empleados/$id': typeof AuthenticatedEmpleadosIdRoute
@@ -195,6 +209,8 @@ export interface FileRoutesByTo {
   '/reportes': typeof AuthenticatedReportesRoute
   '/usuarios': typeof AuthenticatedUsuariosRoute
   '/firmar/$token': typeof FirmarTokenRoute
+  '/health/live': typeof HealthLiveRoute
+  '/health/ready': typeof HealthReadyRoute
   '/actas/$id': typeof AuthenticatedActasIdRoute
   '/actas/nueva': typeof AuthenticatedActasNuevaRoute
   '/empleados/$id': typeof AuthenticatedEmpleadosIdRoute
@@ -221,6 +237,8 @@ export interface FileRoutesById {
   '/_authenticated/reportes': typeof AuthenticatedReportesRoute
   '/_authenticated/usuarios': typeof AuthenticatedUsuariosRoute
   '/firmar/$token': typeof FirmarTokenRoute
+  '/health/live': typeof HealthLiveRoute
+  '/health/ready': typeof HealthReadyRoute
   '/_authenticated/actas/$id': typeof AuthenticatedActasIdRoute
   '/_authenticated/actas/nueva': typeof AuthenticatedActasNuevaRoute
   '/_authenticated/empleados/$id': typeof AuthenticatedEmpleadosIdRoute
@@ -247,6 +265,8 @@ export interface FileRouteTypes {
     | '/reportes'
     | '/usuarios'
     | '/firmar/$token'
+    | '/health/live'
+    | '/health/ready'
     | '/actas/$id'
     | '/actas/nueva'
     | '/empleados/$id'
@@ -271,6 +291,8 @@ export interface FileRouteTypes {
     | '/reportes'
     | '/usuarios'
     | '/firmar/$token'
+    | '/health/live'
+    | '/health/ready'
     | '/actas/$id'
     | '/actas/nueva'
     | '/empleados/$id'
@@ -296,6 +318,8 @@ export interface FileRouteTypes {
     | '/_authenticated/reportes'
     | '/_authenticated/usuarios'
     | '/firmar/$token'
+    | '/health/live'
+    | '/health/ready'
     | '/_authenticated/actas/$id'
     | '/_authenticated/actas/nueva'
     | '/_authenticated/empleados/$id'
@@ -311,6 +335,8 @@ export interface RootRouteChildren {
   RecuperarRoute: typeof RecuperarRoute
   RestablecerRoute: typeof RestablecerRoute
   FirmarTokenRoute: typeof FirmarTokenRoute
+  HealthLiveRoute: typeof HealthLiveRoute
+  HealthReadyRoute: typeof HealthReadyRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -427,6 +453,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FirmarTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/health/live': {
+      id: '/health/live'
+      path: '/health/live'
+      fullPath: '/health/live'
+      preLoaderRoute: typeof HealthLiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/health/ready': {
+      id: '/health/ready'
+      path: '/health/ready'
+      fullPath: '/health/ready'
+      preLoaderRoute: typeof HealthReadyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/actas/': {
       id: '/_authenticated/actas/'
       path: '/actas'
@@ -530,6 +570,8 @@ const rootRouteChildren: RootRouteChildren = {
   RecuperarRoute: RecuperarRoute,
   RestablecerRoute: RestablecerRoute,
   FirmarTokenRoute: FirmarTokenRoute,
+  HealthLiveRoute: HealthLiveRoute,
+  HealthReadyRoute: HealthReadyRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

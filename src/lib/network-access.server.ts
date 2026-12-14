@@ -1,8 +1,5 @@
 import { BlockList, isIP } from "node:net";
-
-type DirectRequest = Request & {
-  runtime?: { node?: { req?: { socket?: { remoteAddress?: string } } } };
-};
+import { observedClientIp } from "./request-origin.server";
 
 let cachedConfig: string | undefined;
 let cachedNetworks: BlockList | undefined;
@@ -38,12 +35,12 @@ function allowedNetworks(config: string): BlockList {
   return networks;
 }
 
-/** Control por conexion TCP directa. Nunca autorizar a partir de cabeceras del cliente. */
+/** TCP directo o una única IP reemplazada por el proxy explícitamente autorizado. */
 export function restrictInternalNetwork(
   request: Request,
   config = process.env["INTERNAL_NETWORK_CIDRS"] || "",
 ): Response | undefined {
-  const peer = (request as DirectRequest).runtime?.node?.req?.socket?.remoteAddress;
+  const peer = observedClientIp(request);
   const family = peer ? isIP(peer) : 0;
   try {
     if (family && allowedNetworks(config).check(peer!, family === 4 ? "ipv4" : "ipv6")) return;

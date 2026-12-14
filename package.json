@@ -65,6 +65,7 @@
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
     "jszip": "^3.10.2",
+    "ldapts": "9.3.6",
     "lucide-react": "^0.575.0",
     "nodemailer": "^10.6.6",
     "papaparse": "^5.7.0",

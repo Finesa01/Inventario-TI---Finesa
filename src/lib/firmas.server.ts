@@ -1,12 +1,15 @@
 import { DECLARACION_ACEPTACION } from "./aceptacion";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
+import { getRequest, getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
+import { observedClientIp } from "./request-origin.server";
 import { validarPngBase64 } from "./security.server";
 import type { Database } from "@/integrations/supabase/types";
 
 type Admin = (typeof import("@/integrations/supabase/client.server"))["supabaseAdmin"];
 
 export function clientIp() {
+  if (process.env.DEPLOYMENT_MODE === "platform")
+    return observedClientIp(getRequest()) || "desconocida";
   if (process.env["LOCAL_ONLY"] === "true")
     return getRequestIP({ xForwardedFor: false }) || "desconocida";
   const cf = getRequestHeader("cf-connecting-ip");
@@ -59,6 +62,7 @@ function esIpLocalOInvalida(ip?: string | null): boolean {
 export async function resolverIpFirma(opts?: {
   ipCliente?: string | null | undefined;
 }): Promise<string> {
+  if (process.env.DEPLOYMENT_MODE === "platform") return clientIp();
   if (process.env["LOCAL_ONLY"] === "true") {
     // Conexión directa local/LAN: ignorar cabeceras de proxy y datos del formulario.
     return getRequestIP({ xForwardedFor: false }) || "desconocida";

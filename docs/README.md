@@ -4,6 +4,9 @@ Documentación funcional y técnica del código local revisado el **24 de noviem
 
 ## Guías
 
+**Entrega a Plataforma:** [Despliegue Docker en Linux, migración y recuperación](despliegue-plataforma.md).
+**Cambios en servidores:** [Repositorio oficial y actualizaciones desde GitHub](actualizaciones-github.md).
+
 | Documento                                                   | Contenido                                                                   | Público                              |
 | ----------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------ |
 | [Manual de usuario](manual-usuario.md)                      | Acceso, equipos, empleados, actas, firmas, compras, importación y consultas | Mesa de servicios y empleados        |

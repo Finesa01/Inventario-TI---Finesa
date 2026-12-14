@@ -29,6 +29,11 @@ export function signatureOrigin(): string | null {
   )
     throw new Error("La dirección de firma debe contener únicamente protocolo, servidor y puerto.");
 
+  if (process.env.DEPLOYMENT_MODE === "platform") {
+    if (url.protocol !== "https:" || url.origin !== process.env.APP_ORIGIN)
+      throw new Error("El origen de firma debe coincidir con el origen HTTPS del despliegue.");
+    return url.origin;
+  }
   if (local) {
     const host = url.hostname.replace(/^\[|\]$/g, "");
     if (host === "localhost" || host === "::1" || /^127\./.test(host))

@@ -30,6 +30,12 @@ $ad = Get-ADUser -Identity $usuario -Properties DisplayName,mail,Enabled -ErrorA
 export async function obtenerIdentidadAD(usuarioRaw: string) {
   const usuario = usuarioADSchema.parse(usuarioRaw);
   try {
+    if (process.env.AD_DIRECTORY_PROVIDER === "ldaps") {
+      const { obtenerIdentidadLdaps } = await import("./ad-ldaps.server");
+      return identidadSchema.parse(await obtenerIdentidadLdaps(usuario));
+    }
+    if (process.env.AD_DIRECTORY_PROVIDER && process.env.AD_DIRECTORY_PROVIDER !== "powershell")
+      throw new Error("Proveedor de directorio no válido");
     const { stdout } = await execFileAsync(
       "powershell.exe",
       ["-NoProfile", "-NonInteractive", "-Command", consulta],

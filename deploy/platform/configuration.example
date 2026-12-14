@@ -1,0 +1,26 @@
+# Referencia; NO contiene secretos y NO se utiliza directamente como archivo Compose.
+# init/import-config crea supabase.env y app.env fuera del repositorio.
+APP_ORIGIN=https://inventario.DOMINIO-CORPORATIVO
+COMPOSE_PROJECT_NAME=finesa-inventario
+INTERNAL_NETWORK_CIDRS=172.18.150.0/23
+EDGE_SUBNET=172.29.248.0/29
+BACKEND_SUBNET=172.29.247.0/24
+PROXY_IP=172.29.248.2
+API_GATEWAY_IP=172.29.248.3
+APP_IP=172.29.248.4
+HTTPS_PORT=443
+BIND_IP=0.0.0.0
+
+# Completar en app.env (solo servidor; preservar las claves Supabase importadas).
+AD_ENABLED=true
+AD_API_URL=https://MICROSERVICIO/userinfo
+AD_CIPHER=AES/CBC/PKCS5Padding
+AD_AES_KEY=SECRETO_EXISTENTE
+AD_AES_IV=SECRETO_EXISTENTE
+AD_ALLOW_HTTP_FINESA=false
+AD_LDAP_URL=ldaps://CONTROLADOR.Finesa.local:636
+AD_LDAP_BASE_DN=DC=Finesa,DC=local
+AD_LDAP_BIND_DN=CUENTA_TECNICA_DE_LECTURA
+AD_LDAP_PASSWORD=SECRETO
+ACTAS_SMTP_HOST=SERVIDOR_SMTP_APROBADO
+ACTAS_SMTP_PASSWORD=SECRETO
