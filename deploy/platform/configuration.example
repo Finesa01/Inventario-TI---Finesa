@@ -2,7 +2,8 @@
 # init/import-config crea supabase.env y app.env fuera del repositorio.
 APP_ORIGIN=https://inventario.DOMINIO-CORPORATIVO
 COMPOSE_PROJECT_NAME=finesa-inventario
-INTERNAL_NETWORK_CIDRS=172.18.150.0/23
+# Artemis, Artemis II y los cuatro segmentos VPN confirmados por Finesa.
+INTERNAL_NETWORK_CIDRS=172.18.150.0/23,172.18.126.0/23,10.10.70.0/24,10.10.40.0/24,10.10.60.0/24,10.10.50.0/24
 EDGE_SUBNET=172.29.248.0/29
 BACKEND_SUBNET=172.29.247.0/24
 PROXY_IP=172.29.248.2

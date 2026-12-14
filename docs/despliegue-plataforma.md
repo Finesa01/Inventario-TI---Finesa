@@ -27,8 +27,37 @@ La referencia de recursos procede de [Supabase](https://supabase.com/docs/guides
 el tamaño definitivo depende del volumen de datos. La instalación es de un solo servidor:
 no ofrece alta disponibilidad. El microservicio AD y el directorio son dependencias externas.
 
-Artemis 172.18.150.0/23 es el valor inicial de instalaciones nuevas. Al importar se conservan
-las redes de la instalación origen; Plataforma debe revisarlas y confirmar los rangos VPN.
+La aplicación, los enlaces de firma, los archivos y las API cliente solo admiten estas redes:
+
+| Red | CIDR autorizado |
+| --- | --- |
+| Artemis | 172.18.150.0/23 |
+| Artemis II | 172.18.126.0/23 |
+| VPN / VPS | 10.10.70.0/24 |
+| VPN / VPS | 10.10.40.0/24 |
+| VPN / VPS | 10.10.60.0/24 |
+| VPN / VPS | 10.10.50.0/24 |
+
+`init` e `import-config` aplican la lista de `deploy/platform/corporate-networks.json`.
+Al importar se conservan datos y claves, pero no se hereda una lista de redes antigua.
+`--networks` se utiliza para pruebas aisladas; no ampliar los rangos en producción.
+En instalaciones ya creadas, fijar en supabase.env antes del siguiente `up`:
+
+```dotenv
+INTERNAL_NETWORK_CIDRS='172.18.150.0/23,172.18.126.0/23,10.10.70.0/24,10.10.40.0/24,10.10.60.0/24,10.10.50.0/24'
+```
+
+Nginx rechaza cualquier otra IP en HTTPS, incluidas conexiones desde loopback. Las
+comprobaciones internas de salud usan un puerto no publicado del proxy y las rutas
+/health/live y /health/ready de la aplicación. No autorizan rutas de negocio ni una
+IP loopback declarada en cabeceras. La instalación Windows conserva localhost para
+el operador del equipo.
+
+El firewall del servidor también debe limitar TCP 443 a estos seis rangos. Plataforma
+debe conservar la IP origen al enrutar la VPN hacia Nginx; una VPN con NAT que presente
+otra dirección será rechazada. No permitir rangos adicionales ni confiar en cabeceras
+del navegador para resolverlo. Esta configuración no crea rutas ni conexiones VPN.
+
 Los rangos Docker EDGE_SUBNET y BACKEND_SUBNET deben estar libres y no solaparse entre sí ni con redes corporativas, VPN
 u otras redes Docker. PROXY_IP, API_GATEWAY_IP y APP_IP deben ser direcciones disponibles
 y distintas dentro del rango, sin usar la puerta de enlace, dirección de red ni broadcast.

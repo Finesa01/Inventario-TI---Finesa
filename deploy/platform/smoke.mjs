@@ -40,6 +40,8 @@ if (process.argv.includes("--expect-denied")) {
     "/rest/v1/",
     "/storage/v1/status",
     "/firmar/no-token",
+    "/assets/app.js",
+    "/realtime/v1/websocket",
   ]) {
     const response = await request(path, {
       "x-forwarded-for": "172.29.248.10",

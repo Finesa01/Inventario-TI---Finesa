@@ -19,6 +19,7 @@ cleanup() {
 }
 trap cleanup EXIT
 finesa build-tools
+docker run --rm --network none --entrypoint node -v "$ROOT:/work:ro" "$TOOLS" /work/deploy/platform/test-network-policy.mjs
 finesa init --origin https://inventario.test:18443 --project "$SOURCE_PROJECT" --bind 127.0.0.1 --port 18443 --networks 172.29.248.10/32 --subnet 172.29.248.0/28
 docker run --rm --entrypoint openssl -v "$SOURCE:/config" "$TOOLS" req -x509 -newkey rsa:2048 -nodes -keyout /config/tls/privkey.pem -out /config/tls/fullchain.pem -days 30 -subj /CN=inventario.test -addext subjectAltName=DNS:inventario.test >/dev/null 2>&1
 finesa build

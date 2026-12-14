@@ -52,6 +52,20 @@ vacío y la comprobación de escritura fue rechazada para Roddy0823 (HTTP 403).
 
 ## Validación que debe realizar Plataforma
 
+Actualización de la política de red (14 de diciembre de 2026): `bun run check`
+aprobó 441 pruebas de aplicación y 22 de herramientas, typecheck, lint (17 avisos
+existentes, sin errores) y compilación. Dentro de ese conjunto hay 88 pruebas de
+redes y proxy: seis CIDR, límites, IPv4 mapped, IP desconocida, cabeceras falsas y
+separación de loopback de salud frente a las rutas de negocio.
+
+`test-network-policy.mjs` se ejecutó en Linux, sin red, y comprobó la instalación nueva,
+la importación de configuraciones antiguas conservando claves, los ejemplos y los
+rangos explícitos de QA. Nginx real, con backends simulados y un certificado de prueba,
+rechazó aplicación, firma, archivos, Auth, REST, Storage y Realtime desde un origen
+no autorizado y desde loopback, incluso con cabeceras de IP falsas. El acceso desde
+una IP de QA autorizada y la salud interna siguieron funcionando. Esta prueba no
+sustituye comprobar conectividad desde cada una de las seis redes corporativas.
+
 - DNS, certificado corporativo y restricciones reales de Artemis/VPN desde sus redes.
 - Conexión al microservicio AD y login con una cuenta autorizada.
 - Bind LDAPS con la cuenta técnica, búsqueda real de usuarios y alta de un auxiliar.

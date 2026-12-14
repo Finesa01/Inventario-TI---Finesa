@@ -116,7 +116,10 @@ function init() {
   const imported = getArg("--import");
   let old = {};
   let app = {};
-  let networks = "172.18.150.0/23";
+  // A backup preserves data and keys, but must not restore an obsolete access policy.
+  const networks = JSON.parse(readFileSync(new URL("corporate-networks.json", here), "utf8")).join(
+    ",",
+  );
   if (imported) {
     const envFile = existsSync(join(imported, "supabase.env"))
       ? join(imported, "supabase.env")
@@ -125,11 +128,6 @@ function init() {
     for (const file of ["ad.env", "smtp.env", "app.env"]) {
       if (existsSync(join(imported, file))) Object.assign(app, readEnv(join(imported, file)));
     }
-    if (existsSync(join(imported, "lan.json")))
-      networks = JSON.parse(readFileSync(join(imported, "lan.json"), "utf8")).allowedNetworks.join(
-        ",",
-      );
-    else if (old.INTERNAL_NETWORK_CIDRS) networks = old.INTERNAL_NETWORK_CIDRS;
     for (const key of [
       "POSTGRES_PASSWORD",
       "JWT_SECRET",

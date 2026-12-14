@@ -152,11 +152,18 @@ La configuración opcional `lan.json` vive dentro de la carpeta de instalación.
 ```json
 {
   "signatureOrigin": "http://IP-ACTUAL-DEL-EQUIPO:8080",
-  "allowedNetworks": ["172.18.150.0/23"]
+  "allowedNetworks": [
+    "172.18.150.0/23",
+    "172.18.126.0/23",
+    "10.10.70.0/24",
+    "10.10.40.0/24",
+    "10.10.60.0/24",
+    "10.10.50.0/24"
+  ]
 }
 ```
 
-El valor `IP-ACTUAL-DEL-EQUIPO` es un marcador que debe reemplazarse por la IPv4 del adaptador corporativo. La subred indicada corresponde a la prueba documentada del proyecto; TI debe validar su pertinencia en otro entorno. El rango VPN está pendiente de confirmación y no debe inventarse.
+El valor `IP-ACTUAL-DEL-EQUIPO` es un marcador que debe reemplazarse por la IPv4 del adaptador corporativo. Las seis redes están confirmadas: Artemis, Artemis II y los cuatro segmentos VPN/VPS. No añadir otros rangos. Para producción con HTTPS y acceso remoto a toda la aplicación, seguir la [guía de Plataforma](despliegue-plataforma.md).
 
 Con esa configuración el servidor escucha en todas las interfaces, pero acepta únicamente loopback y redes autorizadas. El origen de firma se verifica contra las direcciones locales antes de emitir el enlace. Supabase y Studio continúan vinculados a `127.0.0.1`; por eso esta modalidad no habilita el uso remoto completo de la administración o del portal.
 

@@ -30,6 +30,13 @@ En **lan.json**, configurar allowedNetworks con:
 - artemis_II: 172.18.126.0/23
 - vps: 10.10.70.0/24, 10.10.40.0/24, 10.10.60.0/24, 10.10.50.0/24
 
+La misma lista protege la aplicación y los enlaces de firma. En producción, Nginx aplica
+la restricción también a archivos y API de Supabase; ninguna otra red privada está
+autorizada por defecto. La VPN debe conservar una IP de estos rangos hasta el proxy.
+Consultar la [configuración de Plataforma](despliegue-plataforma.md), incluida la
+actualización de instalaciones existentes. Las comprobaciones de salud internas no
+habilitan acceso al inventario desde otras redes.
+
 signatureOrigin debe apuntar a la dirección vigente del servidor, puerto 8080. En esta instalación se comprobó **http://172.18.150.167:8080**. El servidor debe permanecer encendido y accesible desde cada red. El sistema rechaza enlaces con una IP anterior y conexiones de otros segmentos, aunque declaren cabeceras de IP interna.
 
 Actualizar la regla **Finesa-Firmas-LAN** desde PowerShell con privilegios de administrador, ejecutando el script **scripts/repair-signature-firewall.ps1 -LocalAddress 172.18.150.167**. El script conserva protocolo y puerto, y limita las direcciones remotas a las seis redes autorizadas. Ajuste la IP si cambia. Los routers y la VPN deben proporcionar conectividad: la configuración de la aplicación no crea rutas entre redes.

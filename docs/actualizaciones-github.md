@@ -184,10 +184,8 @@ migraciones. Si hubo movimientos posteriores, resolver su conservación antes de
 
 ## Estado de esta preparación
 
-El 14 de diciembre de 2026 se comprobó que el repositorio oficial estaba vacío. El remoto
-local `origin` apunta a él; el anterior se conservó como `legacy-local`. Una comprobación
-`git push --dry-run` fue rechazada con HTTP 403 para la cuenta Roddy0823; no publicó archivos.
-El propietario debe conceder escritura a esa cuenta o conectar otra cuenta autorizada.
-La publicación inicial, la ejecución de Actions en
-ese repositorio y la protección de main deben completarse con una cuenta autorizada.
-Este documento no acredita un despliegue ni modifica los servidores de Finesa.
+La entrega inicial se publicó el 14 de diciembre de 2026 en `main`, commit `1c45a4e`,
+después de aceptar la invitación de escritura al repositorio oficial. El remoto local
+`origin` apunta a él; el anterior se conserva como `legacy-local`. Consultar Actions
+para el resultado de cada versión y configurar la protección de main con una cuenta
+autorizada. Publicar el código no acredita un despliegue ni modifica los servidores de Finesa.

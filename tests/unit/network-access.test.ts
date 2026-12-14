@@ -36,6 +36,20 @@ describe("acceso por red corporativa", () => {
   });
 
   it.each([
+    ["Artemis", "172.18.150.0", "172.18.151.255"],
+    ["Artemis II", "172.18.126.0", "172.18.127.255"],
+    ["VPN 70", "10.10.70.0", "10.10.70.255"],
+    ["VPN 40", "10.10.40.0", "10.10.40.255"],
+    ["VPN 60", "10.10.60.0", "10.10.60.255"],
+    ["VPN 50", "10.10.50.0", "10.10.50.255"],
+  ])("respeta ambos extremos del CIDR de %s, incluso con IPv4 mapped", (_, first, last) => {
+    for (const address of [first, last]) {
+      expect(restrictInternalNetwork(requestFrom(address), corporate)).toBeUndefined();
+      expect(restrictInternalNetwork(requestFrom(`::ffff:${address}`), corporate)).toBeUndefined();
+    }
+  });
+
+  it.each([
     "172.18.149.255",
     "172.18.125.255",
     "172.18.128.0",
@@ -48,6 +62,12 @@ describe("acceso por red corporativa", () => {
     "10.10.49.255",
     "10.10.51.0",
     "172.18.152.0",
+    "::ffff:172.18.152.0",
+    "::ffff:172.18.128.0",
+    "::ffff:10.10.71.0",
+    "::ffff:10.10.41.0",
+    "::ffff:10.10.61.0",
+    "::ffff:10.10.51.0",
     "10.0.0.25",
     "192.168.1.25",
     "203.0.113.25",
