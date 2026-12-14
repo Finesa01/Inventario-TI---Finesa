@@ -87,17 +87,17 @@ El service worker solo precarga iconos, favicon y manifiesto. No almacena el inv
 
 ```mermaid
 sequenceDiagram
-  participant C as Cliente autorizado o token
+  participant C as Empleado con enlace del correo
   participant S as Función de servidor
   participant D as PostgreSQL
   participant A as Storage
-  C->>S: Acta y PNG de firma
-  S->>S: Validar acceso, datos e imagen
+  C->>S: Token y aceptación expresa
+  S->>S: Validar token, versión enviada y aceptación
   S->>D: reservar_firma
   D-->>S: Reserva temporal
   S->>D: Cargar acta, empleado y equipos
   S->>S: Generar PDF y calcular SHA-256
-  S->>A: Guardar firma y PDF en rutas únicas
+  S->>A: Guardar PDF definitivo en ruta única
   S->>D: confirmar_firma con reserva y evidencias
   D->>D: Confirmar acta, aplicar movimientos y consumir token
   D-->>S: Resultado confirmado
@@ -118,3 +118,5 @@ La transacción SQL confirma estado y movimientos; la escritura de archivos ocur
 - Las migraciones son acumulativas y se controlan por checksum.
 
 Estas decisiones se complementan con [AGENTS.md](../AGENTS.md), [modelo de datos](modelo-de-datos.md) y [roles y seguridad](roles-y-seguridad.md).
+
+El envío SMTP se realiza en servidor con Nodemailer y STARTTLS. Las solicitudes privadas en acta_correos conservan destinatario, versión, documento, token y estado; la creación idempotente usa acta_solicitudes. La aceptación conserva las reservas y confirmaciones transaccionales y no requiere una imagen del empleado. Véase [aceptación por correo](aceptacion-por-correo.md).

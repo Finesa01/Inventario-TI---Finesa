@@ -45,7 +45,7 @@ export const PERMISOS = [
     id: "firmas_capturar",
     grupo: "Personas y Actas",
     label: "Capturar firmas en pantalla y enlaces remotos",
-    desc: "Recoger la firma del empleado en el dispositivo o generar enlaces únicos de firma por correo/WhatsApp.",
+    desc: "Enviar actas al correo corporativo para que el empleado revise y confirme su aceptación.",
   },
   {
     id: "repositorio_ver",

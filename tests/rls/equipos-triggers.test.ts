@@ -31,8 +31,8 @@ describe("RLS y Triggers: Equipos y Paz y Salvo", () => {
 
     // Crear un empleado
     const empRes = await db.query(
-      `insert into public.empleados (nombre, identificacion, owner_id)
-       values ('Carlos Empleado', '99887766', $1::uuid) returning id`,
+      `insert into public.empleados (email, nombre, identificacion, owner_id)
+       values ('empleado@finesa.com.co','Carlos Empleado', '99887766', $1::uuid) returning id`,
       [ADMIN_ID],
     );
     empleadoId = (empRes.rows[0] as { id: string }).id;

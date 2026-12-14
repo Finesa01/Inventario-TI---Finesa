@@ -14,6 +14,7 @@ export type Database = {
   }
   public: {
     Tables: {
+      acta_correos: { Row: { id: string; acta_id: string; token_id: string; actor_id: string; destinatario: string; snapshot: Json; estado: string; intentos: number; created_at: string; expires_at: string; enviado_at: string | null; aceptado_at: string | null; invalidado_at: string | null; pdf_path: string | null; pdf_hash: string | null; message_id: string | null; error: string | null; declaracion: string | null; ip: string | null; user_agent: string | null }; Insert: { id: string; acta_id: string; token_id: string; actor_id: string; destinatario: string; snapshot: Json; estado: string; intentos: number; created_at: string; expires_at: string; enviado_at: string | null; aceptado_at: string | null; invalidado_at: string | null; pdf_path: string | null; pdf_hash: string | null; message_id: string | null; error: string | null; declaracion: string | null; ip: string | null; user_agent: string | null }; Update: Partial<{ id: string; acta_id: string; token_id: string; actor_id: string; destinatario: string; snapshot: Json; estado: string; intentos: number; created_at: string; expires_at: string; enviado_at: string | null; aceptado_at: string | null; invalidado_at: string | null; pdf_path: string | null; pdf_hash: string | null; message_id: string | null; error: string | null; declaracion: string | null; ip: string | null; user_agent: string | null }>; Relationships: [] }
       ad_sesiones: {
         Row: { session_id: string; user_id: string; usuario_ad: string; created_at: string }
         Insert: { session_id: string; user_id: string; usuario_ad: string; created_at?: string }
@@ -1121,6 +1122,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      correo_corporativo_valido: { Args: { p_email: string }; Returns: boolean }
+      crear_acta_solicitud: { Args: { p_solicitud: string; p_payload: Json }; Returns: string }
+      preparar_correo_acta: { Args: { p_acta: string; p_actor: string; p_solicitud: string; p_token: string }; Returns: Json }
+      consultar_aceptacion: { Args: { p_token: string }; Returns: Json }
       ad_admin_obligatorio: { Args: Record<PropertyKey, never>; Returns: boolean }
       sesion_ad_autorizada: { Args: Record<PropertyKey, never>; Returns: boolean }
       registrar_sesion_ad: { Args: { p_session_id: string; p_user_id: string; p_usuario_ad: string }; Returns: boolean }
@@ -1169,7 +1174,7 @@ export type Database = {
           p_acta: string
           p_lease: string
           p_actor: string | null
-          p_firma_path: string
+          p_firma_path: string | null
           p_pdf_path: string
           p_pdf_hash: string
           p_medio: string

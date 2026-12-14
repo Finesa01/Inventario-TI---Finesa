@@ -54,3 +54,6 @@ ad.env
 *.njsproj
 *.sln
 *.sw?
+
+# Credenciales de envío de actas (solo en configuración privada)
+smtp.env

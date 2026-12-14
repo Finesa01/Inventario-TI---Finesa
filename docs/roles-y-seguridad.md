@@ -33,7 +33,7 @@ Los registros de negocio se aíslan por `owner_id`. `my_owner_id()` resuelve el 
 | `empleados_editar`           | Gestión de empleados, retiro/reactivación y acceso por PIN                                     |
 | `actas_entrega`              | Creación de entregas y préstamos                                                               |
 | `actas_devolucion`           | Creación de devoluciones                                                                       |
-| `firmas_capturar`            | Firma presencial y emisión de enlaces remotos                                                  |
+| `firmas_capturar`            | Envío y reenvío de actas al correo corporativo                                                 |
 | `repositorio_ver`            | Repositorio y descarga de actas                                                                |
 | `estadisticas_ver`           | Estadísticas y sus exportaciones                                                               |
 | `reportes_exportar`          | Reportes y exportaciones                                                                       |
@@ -52,7 +52,7 @@ Los permisos se obtienen de `user_permisos` y, para permisos adicionales, de `au
 - **PostgreSQL:** RLS, triggers y RPC controlan acceso, referencias entre ecosistemas, estados, documentos e integridad transaccional. No basta con usar `is_staff()` para filtrar datos de negocio.
 - **PIN:** se deriva una contraseña mediante HMAC-SHA256 con `SUPABASE_SERVICE_ROLE_KEY`. Hay reservas serializadas de intento y bloqueo de 15 minutos tras cinco fallos. La clave original debe conservarse durante una recuperación.
 - **Red:** el servidor usa la dirección TCP real y los CIDR autorizados; no concede acceso por `X-Forwarded-For` o `X-Real-IP`. Sin redes configuradas permite solo loopback; configuración inválida o IP ausente produce 403.
-- **Firmas:** los tokens no se consultan directamente desde el cliente de base de datos. La función de emisión devuelve el enlace al personal autorizado. La vigencia es de 15 minutos y el consumo se confirma junto con la firma.
+- **Firmas:** los tokens no se consultan directamente desde el cliente de base de datos. El servidor envía el enlace al correo corporativo; el personal no recibe el token. La vigencia es de 72 horas y el consumo se confirma junto con la aceptación expresa. La solicitud conserva una versión del documento y se invalida si cambia.
 - **Archivos:** los buckets son privados y las descargas utilizan mecanismos autorizados y enlaces temporales. Las imágenes de firma se validan por formato PNG, estructura, dimensiones y límites de tamaño.
 - **Evidencia:** auditoría bloquea UPDATE/DELETE; las actas firmadas conservan documento y hash. Las operaciones administrativas registran explícitamente al actor cuando corresponde.
 

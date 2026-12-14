@@ -31,7 +31,7 @@ describe("Lecturas RLS sin recalcular la identidad por fila", () => {
     const otherCat = await crearCatalogosBasicos(db, OTHER);
     empleado = (
       await db.query<{ id: string }>(
-        "insert into empleados(nombre,identificacion,user_id,owner_id) values('Empleado','81001',$1,$2) returning id",
+        "insert into empleados(email, nombre,identificacion,user_id,owner_id) values('empleado@finesa.com.co','Empleado','81001',$1,$2) returning id",
         [EMP, ADMIN],
       )
     ).rows[0]!.id;

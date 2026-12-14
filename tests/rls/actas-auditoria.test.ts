@@ -31,8 +31,8 @@ describe("RLS y Triggers: Ciclo de Actas e Inmutabilidad de Auditoría", () => {
     cat = await crearCatalogosBasicos(db, ADMIN_ID);
 
     const empRes = await db.query(
-      `insert into public.empleados (nombre, identificacion, owner_id)
-       values ('Empleado Test', '77889900', $1::uuid) returning id`,
+      `insert into public.empleados (email, nombre, identificacion, owner_id)
+       values ('empleado@finesa.com.co','Empleado Test', '77889900', $1::uuid) returning id`,
       [ADMIN_ID],
     );
     empId = (empRes.rows[0] as { id: string }).id;

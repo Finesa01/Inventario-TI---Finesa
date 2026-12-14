@@ -14,7 +14,7 @@ beforeAll(async () => {
   await crearUsuario(db, AUX, "aux@test.local", "Auxiliar");
   await asignarRol(db, AUX, "auxiliar", ADMIN);
   await db.query(
-    "insert into public.empleados(nombre,identificacion,owner_id) values ('Fixture AD','987654321',$1)",
+    "insert into public.empleados(email, nombre,identificacion,owner_id) values ('empleado@finesa.com.co','Fixture AD','987654321',$1)",
     [ADMIN],
   );
   await db.query(

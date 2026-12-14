@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { restrictInternalNetwork } from "@/lib/network-access.server";
 
-const corporate = "172.18.150.0/23";
+const corporate =
+  "172.18.150.0/23,172.18.126.0/23,10.10.70.0/24,10.10.40.0/24,10.10.60.0/24,10.10.50.0/24";
 function requestFrom(peer?: string, headers?: Record<string, string>) {
   return Object.assign(
     new Request("http://finesa.test/firmar/prueba", headers ? { headers } : {}),
@@ -17,6 +18,16 @@ describe("acceso por red corporativa", () => {
     "::1",
     "::ffff:127.0.0.1",
     "172.18.150.100",
+    "172.18.126.1",
+    "172.18.127.254",
+    "10.10.70.1",
+    "10.10.70.254",
+    "10.10.40.1",
+    "10.10.40.254",
+    "10.10.60.1",
+    "10.10.60.254",
+    "10.10.50.1",
+    "10.10.50.254",
     "172.18.151.254",
     "::ffff:172.18.150.100",
     "::ffff:ac12:9664",
@@ -26,6 +37,16 @@ describe("acceso por red corporativa", () => {
 
   it.each([
     "172.18.149.255",
+    "172.18.125.255",
+    "172.18.128.0",
+    "10.10.69.255",
+    "10.10.71.0",
+    "10.10.39.255",
+    "10.10.41.0",
+    "10.10.59.255",
+    "10.10.61.0",
+    "10.10.49.255",
+    "10.10.51.0",
     "172.18.152.0",
     "10.0.0.25",
     "192.168.1.25",

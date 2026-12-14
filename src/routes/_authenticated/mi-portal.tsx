@@ -8,13 +8,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/me";
 import { useCatalogos } from "@/lib/catalogos";
 import { TIPO_ACTA, errMsg, fmtFecha } from "@/lib/constantes";
-import { firmarComoEmpleado, urlArchivo } from "@/lib/firmas.functions";
-import { detectarIpNavegador } from "@/lib/detectarIp";
+import { urlArchivo } from "@/lib/firmas.functions";
+
 import { descargarPdfActa } from "@/lib/descargarPdf";
 import { PageHeader, EstadoActa, EstadoEquipo } from "@/components/Estado";
 import { DataTablePagination, usePaginacion } from "@/components/DataTablePagination";
 import { ActaResumen } from "@/components/ActaResumen";
-import { SignaturePad } from "@/components/SignaturePad";
+
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -142,7 +142,7 @@ function Portal() {
                     {fmtFecha(a.created_at, true)} · {a.items.length} equipo(s)
                   </div>
                 </div>
-                <Button onClick={() => setAbierta(a.id)}>Revisar y firmar</Button>
+                <Button onClick={() => setAbierta(a.id)}>Revisar acta</Button>
               </div>
             ))}
           </div>
@@ -335,26 +335,6 @@ function FirmaPortal({
   onDone: () => void;
 }) {
   const cat = useCatalogos();
-  const qc = useQueryClient();
-  const fn = useServerFn(firmarComoEmpleado);
-  const [firma, setFirma] = useState<string | null>(null);
-  const [acepto, setAcepto] = useState(false);
-  const [loading, setLoading] = useState(false);
-  async function firmar() {
-    if (!firma) return;
-    setLoading(true);
-    try {
-      const ip = await detectarIpNavegador();
-      await fn({ data: { actaId: acta.id, firma, ip } });
-      toast.success("Acta firmada");
-      qc.invalidateQueries({ queryKey: ["portal"] });
-      onDone();
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setLoading(false);
-    }
-  }
   return (
     <div className="space-y-4">
       <ActaResumen
@@ -390,18 +370,11 @@ function FirmaPortal({
             })),
         }}
       />
-      <SignaturePad onChange={setFirma} />
-      <label className="flex items-start gap-3 text-sm">
-        <Checkbox
-          checked={acepto}
-          onCheckedChange={(v) => setAcepto(v === true)}
-          className="mt-0.5"
-        />
-        <span>Acepto firmar electrónicamente esta acta. Se registrará fecha, hora e IP.</span>
-      </label>
-      <Button className="w-full" disabled={!firma || !acepto || loading} onClick={firmar}>
-        {loading ? "Firmando…" : "Firmar acta"}
-      </Button>
+      <p className="rounded-lg border border-border p-4 text-sm">
+        Para aceptar esta acta, abra el correo enviado a su dirección corporativa y pulse «Revisar y
+        aceptar acta». Si no lo recibió o el enlace venció, solicite a soporte que lo reenvíe.
+      </p>
+      <Button onClick={onDone}>Cerrar</Button>
     </div>
   );
 }

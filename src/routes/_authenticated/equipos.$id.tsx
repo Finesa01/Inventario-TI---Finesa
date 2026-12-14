@@ -1,10 +1,12 @@
+import { crearYEnviarActa } from "@/lib/firmas.functions";
+import { correoCorporativoValido, ERROR_CORREO_CORPORATIVO } from "@/lib/aceptacion";
 import { fetchAll, fetchByIds } from "@/lib/fetchAll";
 import { ErrorConsulta } from "@/components/ErrorConsulta";
 import { hoyColombia } from "@/lib/fechas";
 import { FinalizarReparacion } from "@/components/FinalizarReparacion";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { adjuntarFirmaTecnico, obtenerMiFirma } from "@/lib/ajustes.functions";
+import { obtenerMiFirma } from "@/lib/ajustes.functions";
 import { urlArchivo } from "@/lib/firmas.functions";
 import { descargarPdfActa } from "@/lib/descargarPdf";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1239,7 +1241,8 @@ function CambiarEstado({
 }) {
   const qc = useQueryClient();
   const nav = useNavigate();
-  const adjuntar = useServerFn(adjuntarFirmaTecnico);
+  const crearEnviar = useServerFn(crearYEnviarActa);
+  const [solicitud, setSolicitud] = useState({ json: "", id: "" });
   const verFirma = useServerFn(obtenerMiFirma);
   const [conting, setConting] = useState(false);
   const [contEq, setContEq] = useState("");
@@ -1276,19 +1279,28 @@ function CambiarEstado({
     let guardado = false;
     try {
       let actaId: string | null = null;
+      let resultadoCorreo: { enviado: boolean; error: string | null } | null = null;
       if (usarC) {
         const firmaActual = await verFirma();
         if (!firmaActual.url)
           throw new Error("Registre su firma en Configuración antes de crear el acta de préstamo.");
-        const { data, error } = await supabase.rpc("crear_prestamo_contingencia", {
-          p_equipo_reparacion: id,
-          p_equipo_contingencia: contEq,
-          p_motivo: motivo.trim(),
-          p_hasta: contHasta,
-          p_proveedor: prov || null,
-        });
-        if (error) throw error;
-        actaId = data;
+        const emp = await supabase.from("empleados").select("email").eq("id", empleadoId!).single();
+        if (emp.error || !correoCorporativoValido(emp.data?.email))
+          throw new Error(ERROR_CORREO_CORPORATIVO);
+        const payload = {
+          modo: "contingencia" as const,
+          equipo: id,
+          contingencia: contEq,
+          motivo: motivo.trim(),
+          hasta: contHasta,
+          proveedor: prov || null,
+        };
+        const json = JSON.stringify(payload);
+        const key = solicitud.json === json ? solicitud.id : crypto.randomUUID();
+        setSolicitud({ json, id: key });
+        const result = await crearEnviar({ data: { solicitudId: key, payload } });
+        actaId = result.actaId;
+        resultadoCorreo = result;
       } else {
         if (estado === "de_baja" && soporteBaja) {
           if (soporteBaja.size > 10 * 1024 * 1024)
@@ -1319,18 +1331,11 @@ function CambiarEstado({
         qc.invalidateQueries({ queryKey: [k] }),
       );
       if (actaId) {
-        let firmaAdjunta = false;
-        try {
-          const resultado = await adjuntar({ data: { actaId } });
-          firmaAdjunta = resultado.ok;
-        } catch {
-          // El préstamo y el acta ya existen; el detalle permite reintentar.
-        }
-        if (firmaAdjunta)
-          toast.success("Reparación y acta de préstamo registradas con firma técnica.");
+        if (resultadoCorreo?.enviado)
+          toast.success("Acta de préstamo enviada al correo corporativo.");
         else
           toast.warning(
-            "Acta de préstamo creada sin firma técnica. Reintente adjuntarla desde el detalle.",
+            resultadoCorreo?.error || "Acta creada. Reintente el envío desde el detalle.",
           );
         nav({ to: "/actas/$id", params: { id: actaId } });
       } else toast.success("Estado actualizado");
@@ -1359,6 +1364,15 @@ function CambiarEstado({
           .order("created_at", { ascending: false })
           .limit(1000)
       ).data ?? [],
+  });
+  const correoContingencia = useQuery({
+    queryKey: ["empleado-correo", empleadoId],
+    enabled: open && conting && !!empleadoId,
+    queryFn: async () => {
+      const r = await supabase.from("empleados").select("email").eq("id", empleadoId!).single();
+      if (r.error) throw r.error;
+      return r.data.email;
+    },
   });
   const catC = useCatalogos();
   const listaC = (disp.data ?? [])
@@ -1429,6 +1443,17 @@ function CambiarEstado({
               />
               ¿Asignar un equipo de contingencia temporal al empleado?
             </label>
+            {conting &&
+              empleadoId &&
+              !correoContingencia.isPending &&
+              !correoCorporativoValido(correoContingencia.data) && (
+                <p className="text-sm text-destructive">
+                  {ERROR_CORREO_CORPORATIVO}{" "}
+                  <Link to="/empleados/$id" params={{ id: empleadoId }} className="underline">
+                    Configurar correo del empleado
+                  </Link>
+                </p>
+              )}
             {conting && (
               <>
                 <Input
@@ -1495,7 +1520,13 @@ function CambiarEstado({
         <DialogFooter>
           <Button
             onClick={guardar}
-            disabled={guardando}
+            disabled={
+              guardando ||
+              (estado === "en_reparacion" &&
+                conting &&
+                puedeConting &&
+                (correoContingencia.isPending || !correoCorporativoValido(correoContingencia.data)))
+            }
             variant={estado === "de_baja" ? "destructive" : "default"}
           >
             {guardando ? "Procesando…" : "Confirmar"}

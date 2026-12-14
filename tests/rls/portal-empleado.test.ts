@@ -34,15 +34,15 @@ describe("RLS y Portal: Restricciones del Rol Empleado", () => {
 
     // Filas en public.empleados
     const resEmp1 = await db.query(
-      `insert into public.empleados (nombre, identificacion, user_id, owner_id)
-       values ('Empleado Uno', '111111', $1::uuid, $2::uuid) returning id`,
+      `insert into public.empleados (email, nombre, identificacion, user_id, owner_id)
+       values ('empleado@finesa.com.co','Empleado Uno', '111111', $1::uuid, $2::uuid) returning id`,
       [EMPLEADO_USER_1, ADMIN_ID],
     );
     empRow1Id = (resEmp1.rows[0] as { id: string }).id;
 
     const resEmp2 = await db.query(
-      `insert into public.empleados (nombre, identificacion, user_id, owner_id)
-       values ('Empleado Dos', '222222', $1::uuid, $2::uuid) returning id`,
+      `insert into public.empleados (email, nombre, identificacion, user_id, owner_id)
+       values ('empleado@finesa.com.co','Empleado Dos', '222222', $1::uuid, $2::uuid) returning id`,
       [EMPLEADO_USER_2, ADMIN_ID],
     );
     empRow2Id = (resEmp2.rows[0] as { id: string }).id;

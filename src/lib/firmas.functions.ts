@@ -1,184 +1,182 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import {
-  actaDTO,
-  cargarActaCompleta,
-  clientIp,
-  ejecutarFirma,
-  registrarAuditoria,
-} from "./firmas.server";
+import { actaDTO, clientIp, ejecutarFirma, type ActaCompleta } from "./firmas.server";
 import { checkRateLimit } from "./security.server";
+import { enviarActaServidor, consultarAceptacion } from "./acta-correo.server";
+import { copiarFirmaTecnico } from "./firma-tecnico.server";
 
-const firmaSchema = z.string().max(3_000_000).startsWith("data:image/png;base64,");
-const VIGENCIA_ENLACE_MS = 15 * 60_000;
+const tokenSchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) });
+const envioSchema = z.object({ actaId: z.string().uuid(), solicitudId: z.string().uuid() });
+const payloadSchema = z.discriminatedUnion("modo", [
+  z.object({
+    modo: z.literal("acta"),
+    empleado: z.string().uuid(),
+    tipo: z.enum(["entrega", "devolucion", "cambio"]),
+    observaciones: z.string().max(10000).nullable(),
+    items: z
+      .array(
+        z.object({
+          equipo_id: z.string().uuid(),
+          direccion: z.enum(["entrega", "devolucion"]),
+          estado_destino: z.string(),
+          estado_fisico: z.string(),
+          accesorios: z.string().nullable(),
+          nota: z.string().nullable(),
+        }),
+      )
+      .min(1)
+      .max(1000),
+  }),
+  z.object({
+    modo: z.literal("contingencia"),
+    equipo: z.string().uuid(),
+    contingencia: z.string().uuid(),
+    motivo: z.string().min(1).max(10000),
+    hasta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    proveedor: z.string().uuid().nullable(),
+  }),
+]);
 
-async function validarToken(token: string, aceptarUsado = false) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin
-    .from("tokens_firma")
-    .select("*")
-    .eq("token", token)
-    .maybeSingle();
-  if (error) throw new Error("No se pudo validar el enlace. Intente nuevamente.");
-  if (!data) return { admin: supabaseAdmin, error: "El enlace no es válido." as const };
-  if (data.used_at && !aceptarUsado)
-    return { admin: supabaseAdmin, error: "Este enlace ya fue utilizado." as const };
-  // Limitar también los enlaces emitidos antes del cambio de vigencia.
-  const expires = Math.min(
-    new Date(data.expires_at).getTime(),
-    new Date(data.created_at).getTime() + VIGENCIA_ENLACE_MS,
-  );
-  if (!data.used_at && (!Number.isFinite(expires) || expires <= Date.now()))
-    return {
-      admin: supabaseAdmin,
-      error:
-        "El enlace venció (vigencia de 15 minutos). Solicite que generen y le envíen un nuevo enlace." as const,
-    };
-  return { admin: supabaseAdmin, tk: data, expires: new Date(expires).toISOString() };
-}
+export const crearYEnviarActa = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ solicitudId: z.string().uuid(), payload: payloadSchema }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const result = await context.supabase.rpc("crear_acta_solicitud", {
+      p_solicitud: data.solicitudId,
+      p_payload: data.payload,
+    });
+    if (result.error || !result.data)
+      throw new Error(result.error?.message || "No se confirmó la creación del acta.");
+    const actaId = result.data;
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const a = await context.supabase
+        .from("actas")
+        .select("id,estado,tecnico_id,tecnico_firma_path")
+        .eq("id", actaId)
+        .single();
+      if (a.error || !a.data || a.data.tecnico_id !== context.userId)
+        throw new Error("No se pudo comprobar el acta creada.");
+      if (a.data.estado !== "pendiente") return { actaId, enviado: true, error: null };
+      const copia = await copiarFirmaTecnico(supabaseAdmin, a.data, context.userId);
+      if (!copia.ok)
+        throw new Error("No se pudo asociar la firma del técnico. Reintente desde el detalle.");
+      return {
+        actaId,
+        ...(await enviarActaServidor(supabaseAdmin, actaId, context.userId, data.solicitudId)),
+      };
+    } catch (error) {
+      return {
+        actaId,
+        enviado: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Acta creada. Reintente el envío desde su detalle.",
+      };
+    }
+  });
 
-export const crearEnlaceFirma = createServerFn({ method: "POST" })
+export const reenviarActa = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => envioSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const permiso = await context.supabase.rpc("has_permiso", {
+      _user_id: context.userId,
+      _p: "firmas_capturar",
+    });
+    const a = await context.supabase
+      .from("actas")
+      .select("id,estado")
+      .eq("id", data.actaId)
+      .maybeSingle();
+    if (permiso.error || !permiso.data || !a.data || a.data.estado !== "pendiente")
+      throw new Error("No tiene permiso para enviar esta acta pendiente.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    return enviarActaServidor(supabaseAdmin, data.actaId, context.userId, data.solicitudId);
+  });
+
+export const estadoCorreoActa = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ actaId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { data: ok } = await context.supabase.rpc("has_permiso", {
-      _user_id: context.userId,
-      _p: "firmas_capturar",
-    });
-    if (!ok) throw new Error("No tiene permiso para generar enlaces de firma.");
-    const { data: acta } = await context.supabase
-      .from("actas")
-      .select("id, estado, tecnico_firma_path")
-      .eq("id", data.actaId)
-      .maybeSingle();
-    if (!acta || acta.estado !== "pendiente")
-      throw new Error("El acta no está pendiente de firma.");
-    if (!acta.tecnico_firma_path)
-      throw new Error("Adjunte la firma del técnico antes de generar el enlace.");
-    const { signatureOrigin } = await import("./signature-origin.server");
-    const origin = signatureOrigin();
+    const a = await context.supabase.from("actas").select("id").eq("id", data.actaId).maybeSingle();
+    if (a.error || !a.data) throw new Error("Acta no disponible.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error: revokeError } = await supabaseAdmin
-      .from("tokens_firma")
-      .update({ used_at: new Date().toISOString() })
+    const result = await supabaseAdmin
+      .from("acta_correos")
+      .select("id,destinatario,estado,intentos,created_at,expires_at,enviado_at,aceptado_at,error")
       .eq("acta_id", data.actaId)
-      .is("used_at", null);
-    if (revokeError)
-      throw new Error(
-        "No se pudo invalidar el enlace anterior. Intente generar el enlace nuevamente.",
-      );
-    const bytes = crypto.getRandomValues(new Uint8Array(32));
-    const token = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
-    const expires = new Date(Date.now() + VIGENCIA_ENLACE_MS).toISOString();
-    const { error } = await supabaseAdmin
-      .from("tokens_firma")
-      .insert({ acta_id: data.actaId, token, expires_at: expires, created_by: context.userId });
-    if (error) throw new Error(error.message);
-    await registrarAuditoria(
-      supabaseAdmin,
-      context.userId,
-      "tokens_firma",
-      "ENLACE",
-      data.actaId,
-      "Enlace de firma remota generado (15 minutos)",
-    );
-    return { token, expires, origin };
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (result.error) throw new Error("No se pudo consultar el envío.");
+    const row = result.data;
+    if (
+      row &&
+      ["preparando", "enviando"].includes(row.estado) &&
+      Date.now() - new Date(row.created_at).getTime() > 180000
+    ) {
+      return {
+        ...row,
+        estado: row.estado === "enviando" ? "incierto" : "error",
+        error: "El proceso se interrumpió. Revise el correo antes de reenviar.",
+      };
+    }
+    return row;
   });
 
 export const obtenerActaPorToken = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) }).parse(d))
+  .inputValidator((d) => tokenSchema.parse(d))
   .handler(async ({ data }) => {
-    const rl = checkRateLimit(`ver-token:${clientIp()}`, 25, 5 * 60_000);
-    if (!rl.allowed)
-      return { error: "Demasiadas solicitudes. Intente nuevamente en unos minutos.", acta: null };
-    const v = await validarToken(data.token);
-    if ("error" in v && v.error) return { error: v.error, acta: null };
-    const c = await cargarActaCompleta(v.admin, v.tk!.acta_id);
-    if (c.acta.estado !== "pendiente")
-      return { error: "Esta acta ya no está pendiente de firma.", acta: null };
-    return { error: null, acta: actaDTO(c), expires: v.expires };
+    if (!checkRateLimit("ver-token:" + clientIp(), 25, 5 * 60000).allowed)
+      throw new Error("Demasiadas solicitudes. Espere unos minutos.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    try {
+      const result = await consultarAceptacion(supabaseAdmin, data.token);
+      if (result.aceptada)
+        return { error: null, acta: null, aceptada: true, expires: null, pdf: null };
+      const envio = result.envio!;
+      const pdf = await supabaseAdmin.storage.from("actas").download(envio.pdf_path!);
+      if (pdf.error || !pdf.data)
+        throw new Error("No se pudo cargar el documento. Intente nuevamente.");
+      return {
+        error: null,
+        acta: actaDTO(envio.snapshot as unknown as ActaCompleta),
+        aceptada: false,
+        expires: envio.expires_at,
+        pdf: Buffer.from(await pdf.data.arrayBuffer()).toString("base64"),
+      };
+    } catch (error) {
+      return {
+        error: error instanceof Error ? error.message : "Enlace no disponible",
+        acta: null,
+        aceptada: false,
+        expires: null,
+        pdf: null,
+      };
+    }
   });
 
 export const firmarConToken = createServerFn({ method: "POST" })
-  .inputValidator((d) =>
-    z
-      .object({
-        token: z.string().regex(/^[a-f0-9]{64}$/),
-        firma: firmaSchema,
-        ip: z.string().optional(),
-      })
-      .parse(d),
-  )
+  .inputValidator((d) => tokenSchema.extend({ acepto: z.literal(true) }).parse(d))
   .handler(async ({ data }) => {
-    const rl = checkRateLimit(`firmar-token:${clientIp()}`, 10, 5 * 60_000);
-    if (!rl.allowed)
-      throw new Error("Demasiados intentos de firma desde esta conexión. Espere unos minutos.");
-    const v = await validarToken(data.token, true);
-    if ("error" in v && v.error) throw new Error(v.error);
-    // La RPC de confirmación consume el token en la misma transacción que el acta.
-    return ejecutarFirma(v.admin, {
-      actaId: v.tk!.acta_id,
-      firmaDataUrl: data.firma,
-      medio: "enlace remoto",
+    if (!checkRateLimit("aceptar-token:" + clientIp(), 10, 5 * 60000).allowed)
+      throw new Error("Demasiados intentos. Espere unos minutos.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const result = await consultarAceptacion(supabaseAdmin, data.token);
+    if (result.aceptada) return { ok: true, ya_firmada: true };
+    const envio = result.envio!;
+    return ejecutarFirma(supabaseAdmin, {
+      actaId: envio.acta_id,
+      medio: "aceptación por correo corporativo",
       actorId: null,
-      ipCliente: data.ip,
       tokenFirma: data.token,
-    });
-  });
-
-export const firmarPresencial = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
-    z.object({ actaId: z.string().uuid(), firma: firmaSchema, ip: z.string().optional() }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { data: ok } = await context.supabase.rpc("has_permiso", {
-      _user_id: context.userId,
-      _p: "firmas_capturar",
-    });
-    if (!ok) throw new Error("No tiene permiso para capturar firmas.");
-    // Verificar visibilidad en el ecosistema del usuario mediante RLS antes de usar cliente admin
-    const { data: actaVisible } = await context.supabase
-      .from("actas")
-      .select("id, estado")
-      .eq("id", data.actaId)
-      .maybeSingle();
-    if (!actaVisible || !["pendiente", "firmada"].includes(actaVisible.estado)) {
-      throw new Error("El acta no está pendiente de firma o no pertenece a su ecosistema.");
-    }
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    return ejecutarFirma(supabaseAdmin, {
-      actaId: data.actaId,
-      firmaDataUrl: data.firma,
-      medio: "presencial",
-      actorId: context.userId,
-      ipCliente: data.ip,
-    });
-  });
-
-export const firmarComoEmpleado = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
-    z.object({ actaId: z.string().uuid(), firma: firmaSchema, ip: z.string().optional() }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const [empleado, staff] = await Promise.all([
-      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "empleado" }),
-      context.supabase.rpc("is_staff", { _user_id: context.userId }),
-    ]);
-    if (empleado.error || staff.error || !empleado.data || staff.data)
-      throw new Error("Esta operación requiere una cuenta exclusiva de empleado.");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const c = await cargarActaCompleta(supabaseAdmin, data.actaId);
-    const emp = c.acta.empleado as unknown as { user_id: string | null } | null;
-    if (!emp || emp.user_id !== context.userId) throw new Error("Esta acta no le pertenece.");
-    return ejecutarFirma(supabaseAdmin, {
-      actaId: data.actaId,
-      firmaDataUrl: data.firma,
-      medio: "portal del empleado",
-      actorId: context.userId,
-      ipCliente: data.ip,
+      correo: envio.destinatario,
+      documentoHash: envio.pdf_hash!,
     });
   });
 

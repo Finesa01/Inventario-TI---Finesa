@@ -36,3 +36,5 @@ Se contrastaron rutas, componentes, funciones de servidor, scripts locales, conf
 Esta revisión documental no certifica una nueva ejecución de pruebas, una restauración ni el estado de la instalación en funcionamiento. Los [informes históricos](informes/) conservan evidencia de sus propias fechas. El [roadmap](../roadmap.md) es un registro de planificación y puede contener pendientes históricos; no sustituye la verificación del código y del entorno.
 
 Al cambiar un flujo, permiso, variable, migración o procedimiento operativo, actualizar la guía correspondiente junto con el código. No incluir contraseñas, PIN, tokens, archivos de empleados ni copias de respaldo en la documentación.
+
+- [Aceptación de actas por correo corporativo](aceptacion-por-correo.md)

@@ -1,3 +1,4 @@
+import { prepararCorreoPrueba } from "../helpers/correo";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { createTestDatabase, withServiceRole, withUser } from "../helpers/pglite";
@@ -37,22 +38,15 @@ describe("Integridad transaccional y fronteras de autorización", () => {
         (
           await db.query<{ reserva: { lease_id: string; firmado_at: string; snapshot: object } }>(
             "select public.reservar_firma($1,$2,$3) as reserva",
-            [acta, token ? null : EMP, token],
+            [acta, null, token || (await prepararCorreoPrueba(db, acta, ADMIN))],
           )
         ).rows[0]!.reserva,
     );
-  const confirmar = async (acta: string, lease: string, token = false) =>
+  const confirmar = async (acta: string, lease: string, _token = false) =>
     withServiceRole(db, () =>
       db.query(
-        "select public.confirmar_firma($1,$2,$3,$4,$5,$6,'portal del empleado','127.0.0.1','test') as firma",
-        [
-          acta,
-          lease,
-          token ? null : EMP,
-          `${acta}/${lease}/firma.png`,
-          `${acta}/${lease}/acta.pdf`,
-          "a".repeat(64),
-        ],
+        "select public.confirmar_firma($1,$2,$3,$4,$5,$6,'aceptación por correo corporativo','127.0.0.1','test') as firma",
+        [acta, lease, null, null, `${acta}/${lease}/acta.pdf`, "a".repeat(64)],
       ),
     );
 
@@ -79,7 +73,7 @@ describe("Integridad transaccional y fronteras de autorización", () => {
     }
     tipo = (await crearCatalogosBasicos(db, ADMIN)).tipoId;
     empleado = await scalarId(
-      "insert into empleados(nombre,identificacion,user_id,owner_id) values('Empleado','1.234.567',$1,$2) returning id",
+      "insert into empleados(email, nombre,identificacion,user_id,owner_id) values('empleado@finesa.com.co','Empleado','1.234.567',$1,$2) returning id",
       [EMP, ADMIN],
     );
     equipo = await scalarId(
@@ -161,7 +155,7 @@ describe("Integridad transaccional y fronteras de autorización", () => {
     ).toBe("1234567");
     await expect(
       db.query(
-        "insert into empleados(nombre,identificacion,owner_id) values('Duplicado','1234567',$1)",
+        "insert into empleados(email, nombre,identificacion,owner_id) values('empleado@finesa.com.co','Duplicado','1234567',$1)",
         [ADMIN],
       ),
     ).rejects.toThrow(/empleados_identificacion_canonica_uq/);
@@ -293,10 +287,7 @@ describe("Integridad transaccional y fronteras de autorización", () => {
   it("confirma firma y token en una transacción idempotente con rutas únicas", async () => {
     const acta = await crearActa();
     const token = "b".repeat(64);
-    await db.query(
-      "insert into tokens_firma(acta_id,token,expires_at) values($1,$2,now()+interval '15 minutes')",
-      [acta, token],
-    );
+    await prepararCorreoPrueba(db, acta, ADMIN, token);
     const reserva = await reservar(acta, token);
     expect(reserva.snapshot).toHaveProperty("equipos");
     expect(
@@ -325,15 +316,12 @@ describe("Integridad transaccional y fronteras de autorización", () => {
   it("rechaza un PDF generado con un snapshot obsoleto y conserva el token", async () => {
     const acta = await crearActa();
     const token = "c".repeat(64);
-    await db.query(
-      "insert into tokens_firma(acta_id,token,expires_at) values($1,$2,now()+interval '15 minutes')",
-      [acta, token],
-    );
+    await prepararCorreoPrueba(db, acta, ADMIN, token);
     const reserva = await reservar(acta, token);
     await withUser(db, AUX, () =>
       db.query("update equipos set modelo='Modelo actualizado' where id=$1", [equipo]),
     );
-    await expect(confirmar(acta, reserva.lease_id, true)).rejects.toThrow(/cambiaron/);
+    await expect(confirmar(acta, reserva.lease_id, true)).rejects.toThrow(/revocado|cambiaron/);
     expect(
       (
         await db.query<{ used_at: unknown }>("select used_at from tokens_firma where token=$1", [
@@ -344,7 +332,7 @@ describe("Integridad transaccional y fronteras de autorización", () => {
     await withServiceRole(db, () =>
       db.query("select cancelar_firma($1,$2)", [acta, reserva.lease_id]),
     );
-    await expect(reservar(acta, token)).resolves.toHaveProperty("lease_id");
+    await expect(reservar(acta, token)).rejects.toThrow(/revocado/);
   });
 
   it("limita intentos PIN atómicamente y no deja que un éxito viejo limpie fallos nuevos", async () => {

@@ -1,6 +1,7 @@
 param(
   [Parameter(Mandatory = $true)]
-  [string] $LocalAddress
+  [string] $LocalAddress,
+  [string[]] $AllowedNetworks = @('172.18.150.0/23','172.18.126.0/23','10.10.70.0/24','10.10.40.0/24','10.10.60.0/24','10.10.50.0/24')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,6 +20,16 @@ if ($rule.Direction -ne 'Inbound' -or $rule.Action -ne 'Allow' -or
   throw 'La regla existente no coincide con el servicio de firmas; no se modifica.'
 }
 
-# Mantiene el perfil, puerto y red remota existentes. No cambia políticas globales.
-Set-NetFirewallRule -Name $rule.Name -LocalAddress $LocalAddress
+# Mantiene perfil, protocolo y puerto. Limita los orígenes a los segmentos autorizados.
+foreach ($network in $AllowedNetworks) {
+  $parts = $network.Split('/')
+  $networkIp = $null
+  $prefix = 0
+  if ($parts.Length -ne 2 -or -not [Net.IPAddress]::TryParse($parts[0], [ref] $networkIp) -or
+      $networkIp.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetwork -or
+      -not [int]::TryParse($parts[1], [ref] $prefix) -or $prefix -lt 1 -or $prefix -gt 32) {
+    throw 'La lista de redes contiene un segmento IPv4 inválido.'
+  }
+}
+Set-NetFirewallRule -Name $rule.Name -LocalAddress $LocalAddress -RemoteAddress $AllowedNetworks -ErrorAction Stop
 $rule | Get-NetFirewallAddressFilter | Select-Object LocalAddress, RemoteAddress

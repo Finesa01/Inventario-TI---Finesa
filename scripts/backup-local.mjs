@@ -75,6 +75,7 @@ try {
     "version.json",
     "lan.json",
     "ad.env",
+    "smtp.env",
     "administrador-local.json",
   ]) {
     const source = join(runtime, name);

@@ -1,3 +1,4 @@
+import { readSmtpConfig } from "./smtp-config.mjs";
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHmac, randomBytes } from "node:crypto";
@@ -85,6 +86,7 @@ function appEnv() {
   return {
     ...process.env,
     ...readAdConfig(runtime),
+    ...(action === "serve" ? readSmtpConfig(runtime) : {}),
     LOCAL_ONLY: "true",
     VITE_LOCAL_ONLY: "true",
     PUBLIC_SIGNATURE_ORIGIN: lan.signatureOrigin || "",

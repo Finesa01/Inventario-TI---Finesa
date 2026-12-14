@@ -1,3 +1,4 @@
+import { DECLARACION_ACEPTACION } from "./aceptacion";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { validarPngBase64 } from "./security.server";
@@ -242,8 +243,16 @@ async function sha256Hex(data: Uint8Array | string) {
 
 export async function generarPdf(
   dto: ActaDTO,
-  firmaPng: Uint8Array,
-  meta: { fecha: string; ip: string; medio: string; ua: string },
+  firmaPng: Uint8Array | null,
+  meta: {
+    fecha: string;
+    ip: string;
+    medio: string;
+    ua: string;
+    correo?: string | undefined;
+    pendiente?: boolean;
+    documentoHash?: string | undefined;
+  },
   tecnicoPng?: Uint8Array | null,
 ) {
   const pdf = await PDFDocument.create();
@@ -407,7 +416,15 @@ export async function generarPdf(
     const dims = png.scaleToFit(220, 90);
     page.drawImage(png, { x, y: y + 8, width: dims.width, height: dims.height });
   };
-  await drawSignature(firmaPng, 40);
+  if (firmaPng) await drawSignature(firmaPng, 40);
+  else
+    page.drawText(meta.pendiente ? "PENDIENTE DE ACEPTACION" : "ACEPTADA POR CORREO", {
+      x: 40,
+      y: y + 35,
+      size: 11,
+      font: bold,
+      color: navy,
+    });
   if (tecnicoPng) await drawSignature(tecnicoPng, 320);
   for (const x of [40, 320]) {
     page.drawLine({ start: { x, y }, end: { x: x + 235, y }, thickness: 0.8, color: navy });
@@ -423,11 +440,17 @@ export async function generarPdf(
     }
   }
   y -= 16;
-  heading("REGISTRO DE FIRMA ELECTRÓNICA (Ley 527 de 1999)");
+  heading(
+    meta.pendiente ? "DOCUMENTO PENDIENTE DE ACEPTACIÓN" : "REGISTRO DE ACEPTACIÓN ELECTRÓNICA",
+  );
+  if (meta.correo) paragraph("Correo corporativo: " + meta.correo, 9, font, gray);
+  if (!firmaPng) paragraph(DECLARACION_ACEPTACION, 9, font, gray);
+  if (meta.documentoHash)
+    paragraph("Documento enviado SHA-256: " + meta.documentoHash, 7, font, gray);
   paragraph(`Fecha y hora: ${meta.fecha} (UTC)`, 8, font, gray);
   paragraph(`Medio: ${meta.medio} · IP: ${meta.ip}`, 8, font, gray);
   paragraph(`Dispositivo: ${meta.ua}`, 8, font, gray);
-  paragraph(`Huella firma SHA-256: ${await sha256Hex(firmaPng)}`, 7, font, gray);
+  if (firmaPng) paragraph(`Huella firma SHA-256: ${await sha256Hex(firmaPng)}`, 7, font, gray);
   paragraph(`Huella datos SHA-256: ${await sha256Hex(JSON.stringify(dto))}`, 7, font, gray);
   pdf.getPages().forEach((p, i) =>
     p.drawText(`Acta #${dto.numero} · Página ${i + 1} de ${pdf.getPageCount()}`, {
@@ -456,15 +479,19 @@ export async function ejecutarFirma(
   admin: Admin,
   opts: {
     actaId: string;
-    firmaDataUrl: string;
+    firmaDataUrl?: string;
+    correo?: string;
+    documentoHash?: string;
     medio: string;
     actorId: string | null;
     ipCliente?: string | null | undefined;
     tokenFirma?: string;
   },
 ): Promise<FirmaConfirmada> {
-  const pngCheck = validarPngBase64(opts.firmaDataUrl);
-  if (!pngCheck.ok) throw new Error(pngCheck.error);
+  // La ruta pública únicamente acepta por correo; la rama PNG permite verificar documentos históricos.
+  const pngCheck = opts.firmaDataUrl ? validarPngBase64(opts.firmaDataUrl) : null;
+  if (pngCheck && !pngCheck.ok) throw new Error(pngCheck.error);
+  const png = pngCheck?.ok ? pngCheck.bytes : null;
   const reserva = await rpcServidor<ReservaFirma>(admin, "reservar_firma", {
     p_acta: opts.actaId,
     p_actor: opts.actorId,
@@ -482,7 +509,7 @@ export async function ejecutarFirma(
     throw new Error("No se pudo reservar una versión verificable del acta.");
   }
   const lease = reserva.lease_id;
-  const firmaPath = `${opts.actaId}/${lease}/firma.png`;
+  const firmaPath = png ? `${opts.actaId}/${lease}/firma.png` : null;
   const pdfPath = `${opts.actaId}/${lease}/acta.pdf`;
   const storage = admin.storage.from("actas");
   const uploaded: string[] = [];
@@ -503,15 +530,23 @@ export async function ejecutarFirma(
     if (!check.ok) throw new Error("La firma del técnico no es una imagen válida.");
     const pdfBytes = await generarPdf(
       dto,
-      pngCheck.bytes,
-      { fecha: reserva.firmado_at, ip, medio: opts.medio, ua },
+      png,
+      {
+        fecha: reserva.firmado_at,
+        ip,
+        medio: opts.medio,
+        ua,
+        correo: opts.correo,
+        documentoHash: opts.documentoHash,
+      },
       tecnicoPng,
     );
     const pdfHash = await sha256Hex(pdfBytes);
     for (const [path, bytes, contentType] of [
-      [firmaPath, pngCheck.bytes, "image/png"],
+      [firmaPath, png, "image/png"],
       [pdfPath, pdfBytes, "application/pdf"],
     ] as const) {
+      if (!path || !bytes) continue;
       const { error } = await storage.upload(path, bytes, { contentType, upsert: false });
       if (error)
         throw new Error(

@@ -10,9 +10,9 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/me";
 import { TIPO_ACTA, errMsg, fmtFecha } from "@/lib/constantes";
-import { urlArchivo, crearEnlaceFirma } from "@/lib/firmas.functions";
+import { urlArchivo } from "@/lib/firmas.functions";
 import { descargarPdfActa } from "@/lib/descargarPdf";
-import { copiarTexto } from "@/lib/utils";
+
 import { DataTablePagination, FilasSkeleton } from "@/components/DataTablePagination";
 import { PageHeader, EstadoActa } from "@/components/Estado";
 import { Input } from "@/components/ui/input";
@@ -92,7 +92,6 @@ function Repositorio() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const url = useServerFn(urlArchivo);
-  const enlace = useServerFn(crearEnlaceFirma);
 
   const estado = search.estado ?? "";
   const tipo = search.tipo ?? "";
@@ -570,25 +569,9 @@ function Repositorio() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        title="Copiar enlace de firma"
-                        onClick={async () => {
-                          try {
-                            const r = await enlace({ data: { actaId: a.id } });
-                            const link = `${r.origin || window.location.origin}/firmar/${r.token}`;
-                            const copiado = await copiarTexto(link);
-                            if (copiado)
-                              toast.success(
-                                "Enlace de firma copiado (15 minutos). Si vence, genere y envíe uno nuevo.",
-                              );
-                            else
-                              toast.info(
-                                "Enlace generado (15 minutos). Si vence, genere y envíe uno nuevo.",
-                              );
-                          } catch (err) {
-                            toast.error(errMsg(err));
-                          }
-                        }}
-                        aria-label="Copiar enlace de firma"
+                        title="Enviar acta por correo"
+                        onClick={() => nav({ to: "/actas/$id", params: { id: a.id } })}
+                        aria-label="Enviar acta por correo"
                       >
                         <Copy className="h-4 w-4" />
                       </Button>
@@ -597,9 +580,9 @@ function Repositorio() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        title="Firma presencial"
+                        title="Ver acta"
                         onClick={() => nav({ to: "/actas/$id", params: { id: a.id } })}
-                        aria-label="Firma presencial"
+                        aria-label="Ver acta"
                       >
                         <PenLine className="h-4 w-4" />
                       </Button>

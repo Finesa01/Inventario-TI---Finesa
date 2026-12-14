@@ -34,8 +34,8 @@ describe("RLS y Seguridad: Roles y Permisos Granulares", () => {
     cat = await crearCatalogosBasicos(db, ADMIN_ID);
 
     const empRes = await db.query(
-      `insert into public.empleados (nombre, identificacion, owner_id)
-       values ('Empleado Prueba', '55443322', $1::uuid) returning id`,
+      `insert into public.empleados (email, nombre, identificacion, owner_id)
+       values ('empleado@finesa.com.co','Empleado Prueba', '55443322', $1::uuid) returning id`,
       [ADMIN_ID],
     );
     empleadoId = (empRes.rows[0] as { id: string }).id;

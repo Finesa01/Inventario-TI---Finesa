@@ -76,7 +76,7 @@ La creación deja el acta **pendiente**. Los movimientos de entrega y devolució
 2. Seleccionar un empleado activo y uno o varios equipos disponibles.
 3. Registrar estado físico, accesorios, notas y observaciones.
 4. Crear el acta y revisar el resumen.
-5. Capturar la firma por uno de los medios disponibles.
+5. El empleado revisa y acepta desde el correo corporativo.
 6. Confirmar que el acta figura como firmada y que los equipos quedaron asignados al empleado.
 
 Un préstamo se representa como una entrega marcada `es_prestamo` con fecha de vencimiento. No es un cuarto tipo de acta ni un sexto estado de equipo. Al firmarse, la fecha se copia al equipo; una devolución posterior la limpia.
@@ -89,19 +89,15 @@ Seleccionar **Devolución**, el empleado y los equipos asignados que reintegra. 
 
 Elegir **Cambio** y seleccionar al menos un equipo que el empleado devuelve y uno disponible que recibe. Revisar la dirección de cada línea y el destino de lo devuelto. Una sola firma aplica ambos movimientos. El auxiliar necesita los permisos de entrega y devolución.
 
-### Medios de firma
+### Aceptación por correo corporativo
 
-| Medio         | Procedimiento                                                                                                                |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Presencial    | En el detalle del acta, el empleado dibuja su firma y el personal confirma                                                   |
-| Enlace remoto | El personal utiliza **Copiar enlace de firma** y comparte el enlace; el destinatario revisa y firma desde una red autorizada |
-| Portal        | El empleado abre sus pendientes, revisa el acta y confirma su firma                                                          |
+Registre la firma técnica en Ajustes y un correo **@finesa.com.co** en la ficha del empleado. Seleccione **Crear acta y enviar por correo**. El sistema envía el PDF pendiente y un enlace válido por **72 horas**.
 
-El enlace remoto vence en **15 minutos**. Si vence o cambia la dirección del servidor, generar uno nuevo. En la prueba LAN, el equipo servidor debe estar encendido y conectado; ver [operación de red](instalacion-y-operacion.md). Copiar un enlace no envía un correo ni un mensaje automáticamente.
+El empleado abre **Revisar y aceptar acta** desde la red corporativa o VPN, revisa el documento, marca su conformidad y pulsa **Aceptar y firmar**. No dibuja una firma ni necesita PIN. Abrir el correo, visitar el enlace o responder «recibido» no registra la aceptación.
 
-Registrar la firma técnica en Ajustes antes de emitir actas. La aplicación intenta copiarla al documento; si muestra un aviso de que no pudo adjuntarla, revisar la firma y el acta antes de continuar. El cambio posterior de la firma personal no reemplaza la copia ya asociada a un acta.
+El detalle muestra destinatario, vencimiento y resultado del envío. Si falla, conserve el acta y reintente desde el detalle. **Reenviar acta por correo** invalida el enlace anterior; los cambios del documento o destinatario también lo invalidan. La firma técnica se conserva como copia asociada al acta.
 
-Al completar la firma se genera un PDF en servidor con datos del movimiento, firmas disponibles y evidencia de la operación; se almacena su hash SHA-256. Para descargarlo, utilizar el detalle o el repositorio. Si una confirmación tarda o falla la respuesta, volver a consultar el estado antes de crear otra acta.
+La aceptación genera un PDF definitivo con la constancia y hash SHA-256. Consulte el estado antes de repetir una operación cuya respuesta se perdió. Las actas históricas firmadas permanecen disponibles. Consulte [configuración y recuperación del envío](aceptacion-por-correo.md).
 
 ### Anulación
 

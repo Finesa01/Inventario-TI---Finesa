@@ -40,15 +40,15 @@ describe("RLS: Aislamiento Multi-Ecosistema", () => {
 
     // Empleado en Ecosistema A
     await db.query(
-      `insert into public.empleados (nombre, identificacion, owner_id)
-       values ('Empleado A', '101010', $1::uuid)`,
+      `insert into public.empleados (email, nombre, identificacion, owner_id)
+       values ('empleado@finesa.com.co','Empleado A', '101010', $1::uuid)`,
       [ADMIN_A],
     );
 
     // Empleado en Ecosistema B
     await db.query(
-      `insert into public.empleados (nombre, identificacion, owner_id)
-       values ('Empleado B', '202020', $1::uuid)`,
+      `insert into public.empleados (email, nombre, identificacion, owner_id)
+       values ('empleado@finesa.com.co','Empleado B', '202020', $1::uuid)`,
       [OWNER_B],
     );
 

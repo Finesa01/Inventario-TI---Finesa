@@ -1,10 +1,12 @@
+import { crearYEnviarActa } from "@/lib/firmas.functions";
+import { correoCorporativoValido, ERROR_CORREO_CORPORATIVO } from "@/lib/aceptacion";
 import { ErrorConsulta } from "@/components/ErrorConsulta";
 import { fetchAll } from "@/lib/fetchAll";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { adjuntarFirmaTecnico, obtenerMiFirma } from "@/lib/ajustes.functions";
-import { useEffect, useMemo, useState } from "react";
+import { obtenerMiFirma } from "@/lib/ajustes.functions";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/me";
@@ -62,7 +64,8 @@ function NuevaActa() {
   >({});
   const [obs, setObs] = useState("");
   const [loading, setLoading] = useState(false);
-  const adjuntar = useServerFn(adjuntarFirmaTecnico);
+  const crearEnviar = useServerFn(crearYEnviarActa);
+  const solicitud = useRef({ json: "", id: "" });
   const verFirma = useServerFn(obtenerMiFirma);
   const miFirma = useQuery({ queryKey: ["mi-firma"], queryFn: () => verFirma() });
 
@@ -162,6 +165,9 @@ function NuevaActa() {
     return <p className="text-muted-foreground">No tiene permiso para crear actas.</p>;
 
   async function crear() {
+    if (loading) return;
+    if (!correoCorporativoValido(emps.data?.find((e) => e.id === empleadoId)?.email))
+      return toast.error(ERROR_CORREO_CORPORATIVO);
     if (miFirma.isPending || miFirma.isError)
       return toast.error("No se pudo comprobar su firma. Recargue la página e intente de nuevo.");
     if (!miFirma.data?.url)
@@ -176,13 +182,14 @@ function NuevaActa() {
       return toast.error("Un cambio necesita al menos un equipo que devuelve y uno que recibe");
     setLoading(true);
     try {
-      const { data: actaId, error } = await supabase.rpc("crear_acta", {
-        p_empleado: empleadoId,
-        p_tipo: tipo,
-        p_observaciones: obs.trim() || null,
-        p_items: sel.map((equipo_id) => {
+      const payload = {
+        modo: "acta" as const,
+        empleado: empleadoId,
+        tipo,
+        observaciones: obs.trim() || null,
+        items: sel.map((equipo_id) => {
           const d = det[equipo_id];
-          const direccion = dirDe(equipo_id);
+          const direccion: "entrega" | "devolucion" = dirDe(equipo_id) as "entrega" | "devolucion";
           return {
             equipo_id,
             direccion,
@@ -193,23 +200,14 @@ function NuevaActa() {
             nota: d?.nota.trim() || null,
           };
         }),
-      });
-      if (error) throw error;
-      if (!actaId) throw new Error("No se recibió el identificador del acta");
-      let firmaAdjunta = false;
-      try {
-        const resultado = await adjuntar({ data: { actaId } });
-        firmaAdjunta = resultado.ok;
-      } catch {
-        // El acta ya existe: el detalle permite reintentar sin duplicarla.
-      }
+      };
+      const json = JSON.stringify(payload);
+      if (solicitud.current.json !== json) solicitud.current = { json, id: crypto.randomUUID() };
+      const result = await crearEnviar({ data: { solicitudId: solicitud.current.id, payload } });
+      const actaId = result.actaId;
       ["actas", "panel", "equipos"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
-      if (firmaAdjunta)
-        toast.success("Acta creada con la firma del técnico. Proceda con la firma.");
-      else
-        toast.warning(
-          "Acta creada sin firma técnica. Reintente adjuntarla desde el detalle antes de continuar.",
-        );
+      if (result.enviado) toast.success("Acta creada y enviada al correo corporativo.");
+      else toast.warning(result.error || "Acta creada. Reintente el envío desde el detalle.");
       nav({ to: "/actas/$id", params: { id: actaId } });
     } catch (e) {
       toast.error(errMsg(e));
@@ -223,6 +221,14 @@ function NuevaActa() {
 
   return (
     <div className="max-w-5xl space-y-6">
+      {empSel && !correoCorporativoValido(empSel.email) && (
+        <div className="rounded-xl border border-destructive p-4 text-sm text-destructive">
+          <p>{ERROR_CORREO_CORPORATIVO}</p>
+          <Link to="/empleados/$id" params={{ id: empSel.id }} className="underline">
+            Configurar correo del empleado
+          </Link>
+        </div>
+      )}
       <PageHeader
         title="Nueva acta digital"
         desc="Seleccione el tipo de movimiento, colaborador y equipos. El estado del inventario se actualiza automáticamente al firmar."
@@ -681,11 +687,18 @@ function NuevaActa() {
           </span>
           <Button
             onClick={crear}
-            disabled={loading || miFirma.isPending || !miFirma.data?.url || !empSel || !sel.length}
+            disabled={
+              loading ||
+              miFirma.isPending ||
+              !miFirma.data?.url ||
+              !empSel ||
+              !correoCorporativoValido(empSel?.email) ||
+              !sel.length
+            }
           >
             {loading
               ? "Generando acta…"
-              : `Crear acta y pasar a firma (${sel.length} equipo${sel.length === 1 ? "" : "s"})`}
+              : `Crear acta y enviar por correo (${sel.length} equipo${sel.length === 1 ? "" : "s"})`}
           </Button>
         </div>
       </div>
