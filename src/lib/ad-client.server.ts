@@ -17,16 +17,23 @@ export class ErrorAccesoAD extends Error {
   }
 }
 
+// Plataforma confirmó que el microservicio solo habla HTTP. No aceptar nombres
+// DNS, otros puertos ni rutas: la excepción se limita a los destinos aprobados.
+const serviciosHttpInternos = new Set([
+  "http://10.238.56.132:8129/userinfo",
+  "http://10.240.42.243:8127/userinfo",
+]);
+
 export function configuracionAD(env: NodeJS.ProcessEnv = process.env) {
   if (env.AD_ENABLED !== "true") throw new ErrorAccesoAD();
   const url = new URL(env.AD_API_URL || "");
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  // Excepciones autorizadas para las dos instancias corporativas concretas.
-  const internalHttp =
-    env.AD_ALLOW_HTTP_FINESA === "true" &&
-    ["http://10.240.42.243:8127", "http://10.238.56.132:8129"].includes(url.origin);
+  const httpPermitido =
+    url.protocol === "http:" &&
+    ((env.AD_ALLOW_HTTP_FINESA === "true" && serviciosHttpInternos.has(url.href)) ||
+      (env.DEPLOYMENT_MODE !== "platform" && local));
   if (
-    (url.protocol !== "https:" && !((local || internalHttp) && url.protocol === "http:")) ||
+    (url.protocol !== "https:" && !httpPermitido) ||
     url.username ||
     url.password ||
     url.search ||

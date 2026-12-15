@@ -18,6 +18,7 @@ import { registrarActividadGlobal, limpiarActividadGlobal } from "@/lib/inactivi
 import { cargaMasivaStore } from "@/lib/cargaMasivaStore";
 import { authCacheAction } from "@/lib/auth-cache";
 import { meQuery } from "@/lib/me";
+import { contentSecurityPolicy, securityHeaders } from "@/lib/http-security";
 
 function NotFoundComponent() {
   return (
@@ -106,6 +107,11 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  headers: ({ ssr }) => ({
+    ...securityHeaders,
+    "Content-Security-Policy": contentSecurityPolicy(ssr?.nonce, import.meta.env.DEV),
+    "Cache-Control": "no-store",
+  }),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -157,10 +163,11 @@ const themeInitScript = `
 `;
 
 function RootShell({ children }: { children: ReactNode }) {
+  const nonce = useRouter().options.ssr?.nonce;
   return (
     <html lang="es" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <HeadContent />
       </head>
       <body>

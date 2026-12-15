@@ -1,0 +1,8 @@
+# Only exact historical fingerprints of public upstream examples and a synthetic unit-test key.
+# No real installation uses vendor/supabase.env.example as its configuration.
+# New commits, changed values and new locations are still scanned.
+1c45a4ebfc1af69c79f79c02c7715c448b3cd1d9:deploy/platform/vendor/supabase.env.example:generic-api-key:63
+1c45a4ebfc1af69c79f79c02c7715c448b3cd1d9:deploy/platform/vendor/supabase.env.example:generic-api-key:89
+1c45a4ebfc1af69c79f79c02c7715c448b3cd1d9:deploy/platform/vendor/supabase.env.example:jwt:35
+1c45a4ebfc1af69c79f79c02c7715c448b3cd1d9:deploy/platform/vendor/supabase.env.example:jwt:36
+3659d27e0d5abf33069ab2e932c119daadb3f68f:tests/unit/ad-client.test.ts:generic-api-key:14

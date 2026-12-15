@@ -211,7 +211,8 @@ export const obtenerMiFirma = createServerFn({ method: "POST" })
       .from("actas")
       .createSignedUrl(p.firma_path, 300);
     if (error) throw new Error(error.message);
-    return { url: s?.signedUrl ?? null };
+    const { browserStorageUrl } = await import("./browser-backend.server");
+    return { url: s?.signedUrl ? browserStorageUrl(s.signedUrl) : null };
   });
 
 export const guardarMiFirma = createServerFn({ method: "POST" })

@@ -14,12 +14,14 @@ const h = vi.hoisted(() => ({
   link: vi.fn(),
   otp: vi.fn(),
   signOut: vi.fn(),
+  setCookie: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: new Proxy({}, { get: (_t, p) => h.admin.client[p as string] }),
 }));
 vi.mock("@/lib/ad-client.server", () => ({
   accesoADDisponible: () => h.enabled,
+  accesoADRequiereTLS: () => false,
   autenticarAD: h.authenticate,
 }));
 vi.mock("@/lib/security.server", () => ({ checkRateLimit: h.limiter }));
@@ -31,6 +33,7 @@ vi.mock("@tanstack/react-start/server", () => ({
     }),
   getRequestIP: () => "127.0.0.1",
   getRequestHeader: () => undefined,
+  setCookie: h.setCookie,
 }));
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({ auth: { verifyOtp: h.otp, signOut: h.signOut } }),
@@ -80,11 +83,21 @@ beforeEach(() => {
 });
 
 describe("Sesión AD con autorización existente", () => {
-  it("devuelve solo la sesión de la cuenta vinculada y registra auditoría sin elevar roles", async () => {
-    expect(await iniciarSesionAD("roddy", "password")).toEqual({
-      access_token: ACCESS,
-      refresh_token: "refresh",
-    });
+  it("entrega una cookie HttpOnly sin devolver tokens y registra auditoría sin elevar roles", async () => {
+    expect(await iniciarSesionAD("roddy", "password")).toEqual({ ok: true });
+    expect(h.setCookie).toHaveBeenCalledWith(
+      "finesa-local-session",
+      expect.any(String),
+      expect.objectContaining({
+        httpOnly: true,
+        sameSite: "strict",
+        path: "/",
+        maxAge: expect.any(Number),
+      }),
+    );
+    expect(h.setCookie.mock.calls[0]![2].maxAge).toBeGreaterThanOrEqual(28798);
+    expect(h.setCookie.mock.calls[0]![2].maxAge).toBeLessThanOrEqual(28800);
+    expect(h.setCookie.mock.calls[0]![1]).not.toContain(ACCESS);
     expect(h.authenticate).toHaveBeenCalledWith("roddy", "password");
     expect(h.link).toHaveBeenCalledWith({ type: "magiclink", email: "authorized@finesa.test" });
     expect(h.otp).toHaveBeenCalledWith({ type: "magiclink", token_hash: "one-use-secret" });

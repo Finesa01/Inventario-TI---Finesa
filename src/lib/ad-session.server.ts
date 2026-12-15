@@ -8,6 +8,7 @@ import { checkRateLimit } from "./security.server";
 import { accesoADDisponible, autenticarAD } from "./ad-client.server";
 import { leerPortalEmpleadosActivo } from "./configuracion.server";
 import { transporteADSeguro } from "./ad-transport.server";
+import { establishBrowserSession } from "./browser-session.server";
 
 const rechazo = {
   error:
@@ -122,11 +123,9 @@ export async function iniciarSesionAD(usuario: string, password: string) {
       userId,
       "Ingreso con Active Directory de Finesa",
     );
+    establishBrowserSession(result.data.session);
     completed = true;
-    return {
-      access_token: result.data.session.access_token,
-      refresh_token: result.data.session.refresh_token,
-    };
+    return { ok: true };
   } catch {
     return rechazo;
   } finally {

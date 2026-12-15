@@ -39,6 +39,8 @@ finesa compose up -d --wait --wait-timeout 120 app
 finesa backup "$QA/backup"
 export FINESA_CONFIG_DIR="$TARGET"
 finesa import-config "$QA/backup" --origin https://inventario.test:18443 --project "$TARGET_PROJECT" --bind 127.0.0.1 --port 18444 --subnet 172.29.249.0/28 --backend-subnet 172.29.246.0/24 --proxy-ip 172.29.249.2 --gateway-ip 172.29.249.3 --app-ip 172.29.249.4
+# The synthetic source already used the hardened image; restore exactly that ID.
+export POSTGRES_IMAGE="$(docker image inspect --format '{{.Id}}' finesa-postgres:fc79fc6-docker)"
 finesa restore "$QA/backup"
 # A second restore must refuse non-empty volumes, even while services are stopped.
 if finesa restore "$QA/backup"; then echo "ERROR: restauración destructiva permitida"; exit 1; fi

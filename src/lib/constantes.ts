@@ -44,7 +44,7 @@ export const PERMISOS = [
   {
     id: "firmas_capturar",
     grupo: "Personas y Actas",
-    label: "Capturar firmas en pantalla y enlaces remotos",
+    label: "Enviar actas para aceptación por correo corporativo",
     desc: "Enviar actas al correo corporativo para que el empleado revise y confirme su aceptación.",
   },
   {

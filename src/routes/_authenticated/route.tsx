@@ -12,7 +12,7 @@ import { CommandPalette, openCommandPalette } from "@/components/CommandPalette"
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, checkBrowserIdentity } from "@/integrations/supabase/client";
 import { loadVerifiedMe, useMe } from "@/lib/me";
 import { createRealtimeInvalidator, REALTIME_QUERY_KEYS } from "@/lib/realtime-invalidation";
 import { puedeAccederRuta } from "@/lib/route-access";
@@ -145,9 +145,8 @@ function Shell() {
   useEffect(() => {
     const invalidator = createRealtimeInvalidator(qc);
     let subscribed = false;
-    const ch = supabase
-      .channel("inventario-cambios-globales")
-      .on("postgres_changes", { event: "*", schema: "public", table: "actas" }, () => {
+    const callbacks: Record<string, () => void> = {
+      actas: () => {
         [
           "actas",
           "acta",
@@ -157,8 +156,8 @@ function Shell() {
           "estadisticas",
           "estadisticas_avanzadas",
         ].forEach(invalidator.add);
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "equipos" }, () => {
+      },
+      equipos: () => {
         [
           "equipos",
           "equipo",
@@ -169,30 +168,38 @@ function Shell() {
           "estadisticas",
           "estadisticas_avanzadas",
         ].forEach(invalidator.add);
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "reportes_falla" }, () => {
+      },
+      reportes_falla: () => {
         ["portal", "panel", "equipo"].forEach(invalidator.add);
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "certificaciones" }, () => {
+      },
+      certificaciones: () => {
         ["portal", "certificaciones"].forEach(invalidator.add);
-      })
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "certificacion_respuestas" },
-        () => {
-          ["portal", "certificaciones"].forEach(invalidator.add);
-        },
-      )
-      .subscribe((status) => {
-        if (status !== "SUBSCRIBED") return;
-        // Realtime no reproduce cambios ocurridos durante una desconexión.
-        if (subscribed) REALTIME_QUERY_KEYS.forEach(invalidator.add);
-        subscribed = true;
-      });
+      },
+      certificacion_respuestas: () => {
+        ["portal", "certificaciones"].forEach(invalidator.add);
+      },
+    };
+    const stream = new EventSource("/api/events");
+    stream.onerror = () => {
+      void checkBrowserIdentity().catch(() => {});
+    };
+    stream.addEventListener("change", (event) => {
+      try {
+        const data = JSON.parse((event as MessageEvent).data) as { table?: string };
+        if (data.table) callbacks[data.table]?.();
+      } catch {
+        /* Ignore malformed notifications; no row data is consumed. */
+      }
+    });
+    stream.addEventListener("ready", () => {
+      // Realtime no reproduce cambios ocurridos durante una desconexión.
+      if (subscribed) REALTIME_QUERY_KEYS.forEach(invalidator.add);
+      subscribed = true;
+    });
 
     return () => {
       invalidator.dispose();
-      void supabase.removeChannel(ch);
+      stream.close();
     };
   }, [qc]);
 
@@ -233,20 +240,19 @@ function Shell() {
 
   const salir = useCallback(
     async (motivo = "Cierre de sesión") => {
-      cargaMasivaStore.setIdentity(null);
-      limpiarActividadGlobal();
       try {
-        await Promise.race([
-          supabase.rpc("log_evento", { p_accion: "LOGOUT", p_detalle: motivo }),
-          new Promise((resolve) => setTimeout(resolve, 800)),
-        ]);
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
       } catch {
-        /* continuar cierre */
+        toast.error("No se pudo cerrar la sesión. Intente nuevamente.");
+        return;
       }
+      cargaMasivaStore.setIdentity(null);
       await qc.cancelQueries();
       qc.clear();
-      await supabase.auth.signOut();
       limpiarActividadGlobal();
+      if (motivo.startsWith("Cierre automático"))
+        toast.info("Su sesión se cerró automáticamente por inactividad.");
       nav({ to: "/", replace: true });
     },
     [qc, nav],
@@ -271,9 +277,7 @@ function Shell() {
       const elapsed = Date.now() - last;
       if (elapsed >= limitMs) {
         saliendo = true;
-        limpiarActividadGlobal();
         setIdleRestanteSeg(null);
-        toast.info("Su sesión se cerró automáticamente por inactividad.");
         void salir(`Cierre automático por inactividad (${idleMin} min)`);
         return true;
       }
@@ -329,9 +333,7 @@ function Shell() {
       if (remainingMs <= 0) {
         saliendo = true;
         window.clearInterval(timer);
-        limpiarActividadGlobal();
         setIdleRestanteSeg(null);
-        toast.info("Su sesión se cerró automáticamente por inactividad.");
         void salir(`Cierre automático por inactividad (${idleMin} min)`);
       } else if (remainingMs <= 60_000) {
         setIdleRestanteSeg(Math.max(1, Math.ceil(remainingMs / 1000)));

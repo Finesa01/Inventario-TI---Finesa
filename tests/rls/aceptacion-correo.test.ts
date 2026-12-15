@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { beforeEach, afterEach, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { createTestDatabase, withServiceRole, withUser } from "../helpers/pglite";
@@ -84,6 +84,20 @@ describe("actas aceptadas por correo", () => {
     expect(Number(row.horas)).toBeCloseTo(72, 1);
     await db.query("update acta_correos set expires_at=now()-interval '1 second'");
     await expect(consultar(token)).rejects.toThrow(/venció/);
+  });
+  it("almacena solo SHA-256 y un hash robado no sirve como enlace", async () => {
+    const { acta, token } = await lista();
+    const hash = createHash("sha256").update(token).digest("hex");
+    const stored = (
+      await db.query<{ token_hash: string }>(
+        "select token_hash from tokens_firma where acta_id=$1",
+        [acta],
+      )
+    ).rows[0]!;
+    expect(stored.token_hash).toBe(hash);
+    expect(stored.token_hash).not.toBe(token);
+    expect((await consultar(token)).rows[0]!.r.aceptada).toBe(false);
+    await expect(consultar(hash)).rejects.toThrow(/inválido/);
   });
   it("rechaza firmas anteriores y acceso directo a solicitudes", async () => {
     const { acta, token } = await lista();

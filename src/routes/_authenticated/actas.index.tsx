@@ -1,4 +1,6 @@
 import { AvisoActualizacion, ErrorConsulta } from "@/components/ErrorConsulta";
+import { CorreoActaPanel } from "@/components/CorreoActaPanel";
+import { correoCorporativoValido } from "@/lib/aceptacion";
 import { hasBlockingQueryError } from "@/lib/query-errors";
 import { hoyColombia, inicioDiaColombia, finExclusivoColombia } from "@/lib/fechas";
 import { normalizarPaginacion } from "@/lib/paginacion";
@@ -22,22 +24,13 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import {
-  Ban,
-  Download,
-  FileArchive,
-  Plus,
-  Search,
-  X,
-  ChevronRight,
-  Copy,
-  PenLine,
-} from "lucide-react";
+import { Ban, Download, FileArchive, Plus, Search, X, Eye, Mail } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/actas/")({
@@ -80,7 +73,8 @@ type Fila = {
   firmado_at: string | null;
   pdf_path: string | null;
   tecnico_nombre: string | null;
-  empleado: { nombre: string; identificacion: string } | null;
+  tecnico_firma_path: string | null;
+  empleado: { id: string; nombre: string; identificacion: string; email: string | null } | null;
 };
 
 const MAX_ZIP = 100;
@@ -126,6 +120,7 @@ function Repositorio() {
 
   const [sel, setSel] = useState<string[]>([]);
   const [anular, setAnular] = useState<Fila | null>(null);
+  const [correo, setCorreo] = useState<Fila | null>(null);
   const [zipando, setZipando] = useState(false);
 
   const filtros = { desde, hasta, texto: qParam, tecnico, tipo, estado };
@@ -173,7 +168,7 @@ function Repositorio() {
       let s = supabase
         .from("actas")
         .select(
-          "id, numero, tipo, estado, created_at, firmado_at, pdf_path, tecnico_nombre, empleado:empleados(nombre, identificacion)",
+          "id, numero, tipo, estado, created_at, firmado_at, pdf_path, tecnico_nombre, tecnico_firma_path, empleado:empleados(id, nombre, identificacion, email)",
           { count: "exact" },
         );
 
@@ -217,6 +212,8 @@ function Repositorio() {
   const filas = q.data?.filas ?? [];
   const total = q.data?.total ?? 0;
   const tecnicos = hasBlockingQueryError(tecnicosQ) ? [] : (tecnicosQ.data ?? []);
+  const actaCorreo = filas.find((a) => a.id === correo?.id) ?? correo;
+  const correoValido = correoCorporativoValido(actaCorreo?.empleado?.email);
 
   const puedeVer = me?.can("repositorio_ver");
   const descargables = filas.filter((a) => a.pdf_path);
@@ -282,7 +279,7 @@ function Repositorio() {
       )}
       <PageHeader
         title="Repositorio de actas"
-        desc="Consulte, filtre y descargue las actas digitales de entrega, devolución y cambio."
+        desc="Consulte las actas, gestione su aceptación por correo corporativo y descargue los documentos firmados."
       >
         {(me?.can("actas_entrega") || me?.can("actas_devolucion")) && (
           <Button size="sm" asChild className="gap-1.5">
@@ -300,7 +297,7 @@ function Repositorio() {
           {(
             [
               ["", "Todas", conteos.todas],
-              ["pendiente", "Pendientes de firma", conteos.pendiente],
+              ["pendiente", "Pendientes de aceptación", conteos.pendiente],
               ["firmada", "Firmadas", conteos.firmada],
               ["anulada", "Anuladas", conteos.anulada],
             ] as const
@@ -553,8 +550,12 @@ function Repositorio() {
                 <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
                   {a.firmado_at ? (
                     fmtFecha(a.firmado_at, true)
+                  ) : a.estado === "pendiente" ? (
+                    <span className="text-[11px] font-medium text-warning">
+                      Pendiente de aceptación
+                    </span>
                   ) : (
-                    <span className="text-[11px] font-medium text-warning">Pendiente de firma</span>
+                    "—"
                   )}
                 </td>
                 <td className="px-4 py-2.5">
@@ -565,28 +566,28 @@ function Repositorio() {
                   onClick={(ev) => ev.stopPropagation()}
                 >
                   <div className="inline-flex items-center gap-1">
-                    {a.estado === "pendiente" && me?.can("firmas_capturar") && (
+                    {a.estado !== "anulada" && me?.can("firmas_capturar") && (
                       <Button
-                        size="icon"
-                        variant="ghost"
-                        title="Enviar acta por correo"
-                        onClick={() => nav({ to: "/actas/$id", params: { id: a.id } })}
-                        aria-label="Enviar acta por correo"
+                        size="sm"
+                        variant="outline"
+                        className="mr-1 gap-1.5"
+                        title="Consultar y gestionar el correo del acta"
+                        onClick={() => setCorreo(a)}
+                        aria-label={`Gestionar correo del acta ${a.numero}`}
                       >
-                        <Copy className="h-4 w-4" />
+                        <Mail className="h-4 w-4" />
+                        Correo
                       </Button>
                     )}
-                    {a.estado === "pendiente" && me?.can("firmas_capturar") && (
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        title="Ver acta"
-                        onClick={() => nav({ to: "/actas/$id", params: { id: a.id } })}
-                        aria-label="Ver acta"
+                    <Button size="icon" variant="ghost" title="Ver acta" asChild>
+                      <Link
+                        to="/actas/$id"
+                        params={{ id: a.id }}
+                        aria-label={`Ver acta ${a.numero}`}
                       >
-                        <PenLine className="h-4 w-4" />
-                      </Button>
-                    )}
+                        <Eye className="h-4 w-4" />
+                      </Link>
+                    </Button>
                     {a.pdf_path && puedeVer && (
                       <Button
                         size="icon"
@@ -609,10 +610,6 @@ function Repositorio() {
                         <Ban className="h-4 w-4 text-destructive" />
                       </Button>
                     )}
-                    <ChevronRight
-                      onClick={() => nav({ to: "/actas/$id", params: { id: a.id } })}
-                      className="ml-1 h-4 w-4 text-muted-foreground/40 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
-                    />
                   </div>
                 </td>
               </tr>
@@ -646,6 +643,71 @@ function Repositorio() {
           })
         }
       />
+      <Dialog
+        open={!!actaCorreo}
+        onOpenChange={(open) => {
+          if (!open) setCorreo(null);
+        }}
+      >
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Correo del acta #{actaCorreo?.numero}</DialogTitle>
+            <DialogDescription>
+              Consulte el envío y la aceptación de {actaCorreo?.empleado?.nombre ?? "este empleado"}
+              .
+            </DialogDescription>
+          </DialogHeader>
+          {actaCorreo && (
+            <>
+              {actaCorreo.estado === "pendiente" && (
+                <div className="space-y-2 text-sm">
+                  {correoValido ? (
+                    <p>
+                      Correo para el próximo envío: <strong>{actaCorreo.empleado?.email}</strong>
+                    </p>
+                  ) : (
+                    <p className="text-warning">
+                      Configure el correo corporativo del empleado antes de enviar el acta.
+                      {actaCorreo.empleado && (
+                        <Link
+                          className="ml-1 underline"
+                          to="/empleados/$id"
+                          params={{ id: actaCorreo.empleado.id }}
+                        >
+                          Abrir ficha del empleado
+                        </Link>
+                      )}
+                    </p>
+                  )}
+                  {!actaCorreo.tecnico_firma_path && (
+                    <p className="text-warning">
+                      Falta asociar la firma del técnico. Complete este paso desde el detalle del
+                      acta.
+                    </p>
+                  )}
+                </div>
+              )}
+              <CorreoActaPanel
+                key={actaCorreo.id}
+                actaId={actaCorreo.id}
+                puedeEnviar={
+                  actaCorreo.estado === "pendiente" &&
+                  !!actaCorreo.tecnico_firma_path &&
+                  correoValido &&
+                  !!me?.can("firmas_capturar")
+                }
+              />
+              <DialogFooter>
+                <Button variant="outline" asChild>
+                  <Link to="/actas/$id" params={{ id: actaCorreo.id }}>
+                    <Eye className="mr-1.5 h-4 w-4" /> Ver acta
+                  </Link>
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
       <AnularDialog
         acta={anular}
         onClose={() => setAnular(null)}

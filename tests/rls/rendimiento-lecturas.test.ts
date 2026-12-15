@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { createTestDatabase, withUser } from "../helpers/pglite";
-import { asignarRol, crearCatalogosBasicos, crearUsuario } from "../helpers/fixtures";
+import {
+  asignarRol,
+  concederPermiso,
+  crearCatalogosBasicos,
+  crearUsuario,
+} from "../helpers/fixtures";
 
 const ADMIN = "81000000-0000-4000-8000-000000000001";
 const AUX = "81000000-0000-4000-8000-000000000002";
@@ -26,6 +31,7 @@ describe("Lecturas RLS sin recalcular la identidad por fila", () => {
     await asignarRol(db, ADMIN, "admin");
     await asignarRol(db, AUX, "auxiliar", ADMIN);
     await asignarRol(db, OTHER_AUX, "auxiliar", OTHER);
+    await concederPermiso(db, OTHER_AUX, "estadisticas_ver");
     await asignarRol(db, EMP, "empleado");
     const cat = await crearCatalogosBasicos(db, ADMIN);
     const otherCat = await crearCatalogosBasicos(db, OTHER);
@@ -79,7 +85,6 @@ describe("Lecturas RLS sin recalcular la identidad por fila", () => {
     for (const [user, expected] of [
       [ADMIN, 100],
       [OTHER_AUX, 1],
-      [EMP, 0],
     ] as const) {
       await withUser(db, user, async () => {
         expect(await total(db)).toBe(expected);
@@ -89,6 +94,10 @@ describe("Lecturas RLS sin recalcular la identidad por fila", () => {
         expect(stats.rows[0]!.stats.total).toBe(expected);
       });
     }
+    await withUser(db, EMP, async () => {
+      expect(await total(db)).toBe(0);
+      await expect(db.query("select estadisticas_inventario()")).rejects.toThrow(/Sin permiso/);
+    });
   });
 
   it("revalida la suspensión del perfil en la consulta siguiente", async () => {

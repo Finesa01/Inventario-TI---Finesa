@@ -15,7 +15,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { parseEnv } from "node:util";
 import { BlockList, isIP } from "node:net";
 import { migrationChecksums } from "../../scripts/migration-checksum.mjs";
-import { appKeys } from "./settings.mjs";
+import { appKeys, validateProductionTransports } from "./settings.mjs";
 
 const here = new URL(".", import.meta.url);
 const PG_IMAGE = "supabase/postgres:17.6.1.136";
@@ -105,7 +105,9 @@ function render() {
   });
   writeFileSync(
     join(configDir, "nginx.conf"),
-    readFileSync(new URL("nginx.template.conf", here), "utf8").replaceAll("__HOST__", url.hostname),
+    readFileSync(new URL("nginx.template.conf", here), "utf8")
+      .replaceAll("__HOST__", url.hostname)
+      .replaceAll("__ORIGIN__", url.origin),
     { mode: 0o644 },
   );
 }
@@ -170,6 +172,9 @@ function init() {
     POSTGRES_HOST: "db",
     POSTGRES_PORT: "5432",
     POSTGRES_DB: "postgres",
+    // Imported physical backups must first boot the exact source image; upgrading
+    // its OS layer is a separate, validated step after inventory comparison.
+    POSTGRES_IMAGE: imported ? old.POSTGRES_IMAGE || PG_IMAGE : "",
     DISABLE_SIGNUP: "true",
     ENABLE_ANONYMOUS_USERS: "false",
     ENABLE_PHONE_SIGNUP: "false",
@@ -467,6 +472,7 @@ function preflight() {
     throw new Error("La clave privada HTTPS no corresponde al certificado.");
   if (app.AD_ENABLED !== "true" || !app.AD_API_URL || !app.AD_AES_KEY || !app.AD_AES_IV)
     throw new Error("Configure la autenticación AD antes de producción.");
+  validateProductionTransports(app);
   for (const key of ["AD_LDAP_URL", "AD_LDAP_BASE_DN", "AD_LDAP_BIND_DN", "AD_LDAP_PASSWORD"])
     if (!app[key]) throw new Error("Falta " + key);
   if (!statSync(join(configDir, "ad-ca.pem")).size) throw new Error("Falta CA corporativa LDAPS.");

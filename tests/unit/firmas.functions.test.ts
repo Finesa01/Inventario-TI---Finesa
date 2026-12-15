@@ -21,12 +21,16 @@ vi.mock("@/lib/firmas.server", () => ({
   clientIp: () => "172.18.150.20",
 }));
 vi.mock("@/lib/security.server", () => ({ checkRateLimit: () => ({ allowed: true }) }));
+vi.mock("@/lib/browser-backend.server", () => ({
+  browserStorageUrl: (value: string) => `/api/backend${new URL(value).pathname}`,
+}));
 import {
   obtenerActaPorToken,
   firmarConToken,
   reenviarActa,
   crearYEnviarActa,
   estadoCorreoActa,
+  urlArchivo,
 } from "@/lib/firmas.functions";
 const ACTA = "a0000000-0000-4000-8000-000000000001",
   TOKEN = "a".repeat(64);
@@ -140,5 +144,27 @@ describe("aceptación expresa por correo", () => {
     await expect(call(estadoCorreoActa, { actaId: ACTA }, { supabase: sb.client })).rejects.toThrow(
       "disponible",
     );
+  });
+  it("descarga el original con Storage del usuario, sin elevar a cliente admin", async () => {
+    const sb = crearSupabaseMock({
+      onQuery: () => ({ data: { id: ACTA, pdf_path: `${ACTA}/original.pdf` } }),
+    });
+    const result = await call(urlArchivo, { actaId: ACTA }, { supabase: sb.client });
+    expect(result).toEqual({ url: "/api/backend/signed" });
+    expect(sb.storageSignedUrl).toHaveBeenCalledWith(`${ACTA}/original.pdf`, 300);
+    expect((h.admin.client.storage as { from: unknown }).from).not.toHaveBeenCalled();
+  });
+  it("ver metadatos no evita una denegación de descarga de Storage", async () => {
+    const sb = crearSupabaseMock({
+      onQuery: () => ({ data: { id: ACTA, pdf_path: `${ACTA}/original.pdf` } }),
+    });
+    sb.storageSignedUrl.mockResolvedValue({
+      data: { signedUrl: "" },
+      error: { message: "Sin permiso de descarga" },
+    });
+    await expect(call(urlArchivo, { actaId: ACTA }, { supabase: sb.client })).rejects.toThrow(
+      "Sin permiso de descarga",
+    );
+    expect((h.admin.client.storage as { from: unknown }).from).not.toHaveBeenCalled();
   });
 });

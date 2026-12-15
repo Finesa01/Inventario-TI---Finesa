@@ -3,7 +3,7 @@ import { ErrorConsulta } from "@/components/ErrorConsulta";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/me";
 import { useCatalogos } from "@/lib/catalogos";
@@ -13,6 +13,7 @@ import { urlArchivo } from "@/lib/firmas.functions";
 import { descargarPdfActa } from "@/lib/descargarPdf";
 import { PageHeader, EstadoActa, EstadoEquipo } from "@/components/Estado";
 import { DataTablePagination, usePaginacion } from "@/components/DataTablePagination";
+import { DetalleMovimiento } from "@/components/DetalleMovimiento";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormEmpleado } from "./empleados.index";
@@ -23,6 +24,7 @@ import {
   Building2,
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Copy,
   Download,
@@ -98,6 +100,7 @@ function PerfilEmpleado() {
   const [buscaActa, setBuscaActa] = useState("");
   const [tipoActa, setTipoActa] = useState("");
   const [estadoActa, setEstadoActa] = useState("");
+  const [actaExpandida, setActaExpandida] = useState<string | null>(null);
 
   const [buscaMov, setBuscaMov] = useState("");
   const [eventoMov, setEventoMov] = useState("");
@@ -227,6 +230,16 @@ function PerfilEmpleado() {
   const movs = useMemo(() => q.data?.movs ?? [], [q.data?.movs]);
   const mapaEquipos = useMemo(() => q.data?.mapaEquipos ?? {}, [q.data?.mapaEquipos]);
   const mapaUsuarios = q.data?.mapaUsuarios ?? {};
+  const movimientosPorActa = useMemo(() => {
+    const resultado = new Map<string, typeof movs>();
+    for (const movimiento of movs) {
+      if (!movimiento.acta_id) continue;
+      const grupo = resultado.get(movimiento.acta_id) ?? [];
+      grupo.push(movimiento);
+      resultado.set(movimiento.acta_id, grupo);
+    }
+    return resultado;
+  }, [movs]);
 
   const actasFiltradas = useMemo(() => {
     const t = buscaActa.trim().toLowerCase();
@@ -681,63 +694,143 @@ function PerfilEmpleado() {
                 </thead>
                 <tbody className="divide-y divide-border/60">
                   {actasPagina.map((a) => (
-                    <tr key={a.id} className="transition-colors hover:bg-muted/35">
-                      <td className="px-4 py-2.5">
-                        <Link
-                          to="/actas/$id"
-                          params={{ id: a.id }}
-                          className="font-mono text-xs font-semibold text-primary hover:underline"
-                        >
-                          #{a.numero}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-2.5 text-xs font-medium text-foreground">
-                        {TIPO_ACTA[a.tipo] ?? a.tipo}
-                        {a.es_prestamo && (
-                          <span className="ml-1.5 rounded border border-warning/40 bg-warning/15 px-1.5 py-0.2 text-[10px] font-medium text-warning-foreground">
-                            Préstamo
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
-                        {fmtFecha(a.created_at, true)}
-                      </td>
-                      <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
-                        {a.firmado_at ? fmtFecha(a.firmado_at, true) : "—"}
-                      </td>
-                      <td className="px-4 py-2.5 text-xs text-muted-foreground">
-                        {a.tecnico_nombre || "—"}
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <EstadoActa estado={a.estado} />
-                      </td>
-                      <td className="px-4 py-2.5 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          {a.pdf_path && (
+                    <Fragment key={a.id}>
+                      <tr className="align-top transition-colors hover:bg-muted/35">
+                        <td className="px-4 py-2.5">
+                          <Link
+                            to="/actas/$id"
+                            params={{ id: a.id }}
+                            className="font-mono text-xs font-semibold text-primary hover:underline"
+                          >
+                            #{a.numero}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-2.5 text-xs font-medium text-foreground">
+                          {TIPO_ACTA[a.tipo] ?? a.tipo}
+                          {a.es_prestamo && (
+                            <span className="ml-1.5 rounded border border-warning/40 bg-warning/15 px-1.5 py-0.2 text-[10px] font-medium text-warning-foreground">
+                              Préstamo
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
+                          {fmtFecha(a.created_at, true)}
+                        </td>
+                        <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
+                          {a.firmado_at
+                            ? fmtFecha(a.firmado_at, true)
+                            : a.estado === "pendiente"
+                              ? "Pendiente de aceptación"
+                              : "Sin firma"}
+                        </td>
+                        <td className="px-4 py-2.5 text-xs text-muted-foreground">
+                          {a.tecnico_nombre || "—"}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <EstadoActa estado={a.estado} />
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="h-7 px-2 text-xs"
-                              onClick={() => void descargarActa(a.id, a.numero)}
-                              title="Descargar PDF firmado"
+                              className="h-8 text-xs"
+                              aria-expanded={actaExpandida === a.id}
+                              aria-controls={`movimientos-acta-${a.id}`}
+                              onClick={() => setActaExpandida(actaExpandida === a.id ? null : a.id)}
                             >
-                              <Download className="mr-1 h-3 w-3" />
-                              PDF
+                              <ChevronDown
+                                className={cn(
+                                  "mr-1 h-3.5 w-3.5 transition-transform",
+                                  actaExpandida === a.id && "rotate-180",
+                                )}
+                              />
+                              {actaExpandida === a.id ? "Ocultar movimientos" : "Ver movimientos"}
                             </Button>
-                          )}
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 px-2.5 text-xs"
-                            asChild
-                          >
-                            <Link to="/actas/$id" params={{ id: a.id }}>
-                              Ver acta
-                            </Link>
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
+                            {a.pdf_path && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2 text-xs"
+                                onClick={() => void descargarActa(a.id, a.numero)}
+                                title="Descargar PDF firmado"
+                              >
+                                <Download className="mr-1 h-3 w-3" />
+                                PDF
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2.5 text-xs"
+                              asChild
+                            >
+                              <Link to="/actas/$id" params={{ id: a.id }}>
+                                Ver acta
+                              </Link>
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                      {actaExpandida === a.id && (
+                        <tr>
+                          <td colSpan={7} className="bg-muted/15 p-4">
+                            <div id={`movimientos-acta-${a.id}`} className="space-y-3">
+                              <h3 className="text-sm font-semibold">
+                                Movimientos registrados · Acta #{a.numero}
+                              </h3>
+                              {(movimientosPorActa.get(a.id) ?? []).map((movimiento) => {
+                                const equipo = mapaEquipos[movimiento.equipo_id];
+                                return (
+                                  <article
+                                    key={movimiento.id}
+                                    className="grid gap-4 rounded-xl border border-border/70 bg-card p-4 md:grid-cols-[minmax(12rem,1fr)_minmax(0,3fr)]"
+                                  >
+                                    <div className="space-y-1 text-sm">
+                                      <p className="font-medium">
+                                        {EVENTO_LABEL[movimiento.evento] ?? movimiento.evento}
+                                      </p>
+                                      {equipo && (
+                                        <Link
+                                          to="/equipos/$id"
+                                          params={{ id: equipo.id }}
+                                          className="block font-mono font-semibold text-primary hover:underline"
+                                        >
+                                          {equipo.serie}
+                                        </Link>
+                                      )}
+                                      <p className="text-xs text-muted-foreground">
+                                        {fmtFecha(movimiento.created_at, true)}
+                                      </p>
+                                      <p className="text-xs text-muted-foreground">
+                                        Registrado por{" "}
+                                        {movimiento.user_id
+                                          ? (mapaUsuarios[movimiento.user_id] ?? "Usuario")
+                                          : "Sistema"}
+                                      </p>
+                                    </div>
+                                    <DetalleMovimiento detalle={movimiento.detalle} />
+                                  </article>
+                                );
+                              })}
+                              {!movimientosPorActa.get(a.id)?.length && (
+                                <p className="text-sm text-muted-foreground">
+                                  {a.estado === "pendiente"
+                                    ? "Los movimientos se registrarán cuando el empleado acepte el acta."
+                                    : "No hay movimientos de equipos registrados para esta acta."}
+                                </p>
+                              )}
+                              {a.observaciones && (
+                                <p className="whitespace-pre-wrap break-words text-sm">
+                                  <span className="font-medium">Observaciones del acta: </span>
+                                  {a.observaciones}
+                                </p>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   ))}
                   {!actasPagina.length && (
                     <tr>
@@ -763,89 +856,71 @@ function PerfilEmpleado() {
           </div>
         ) : (
           <div className="p-4">
-            <div className="overflow-x-auto rounded-xl border border-border/70">
-              <table className="w-full text-sm">
-                <thead className="border-b border-border/70 bg-muted/30 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-2.5">Fecha y hora</th>
-                    <th className="px-4 py-2.5">Equipo</th>
-                    <th className="px-4 py-2.5">Evento</th>
-                    <th className="px-4 py-2.5">Detalle del movimiento</th>
-                    <th className="px-4 py-2.5">Registrado por</th>
-                    <th className="px-4 py-2.5 text-right">Acta</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60">
-                  {movsPagina.map((m) => {
-                    const eq = mapaEquipos[m.equipo_id];
-                    return (
-                      <tr key={m.id} className="transition-colors hover:bg-muted/35">
-                        <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-muted-foreground">
-                          {fmtFecha(m.created_at, true)}
-                        </td>
-                        <td className="px-4 py-2.5">
-                          {eq ? (
-                            <div>
-                              <Link
-                                to="/equipos/$id"
-                                params={{ id: eq.id }}
-                                className="font-mono text-xs font-semibold text-primary hover:underline"
-                              >
-                                {eq.serie}
-                              </Link>
-                              <div className="text-[11px] text-muted-foreground">
-                                {cat.nombre(eq.tipo_id)} · {cat.nombre(eq.marca_id)}{" "}
-                                {eq.modelo ?? ""}
-                              </div>
-                            </div>
-                          ) : (
-                            <span className="font-mono text-xs text-muted-foreground">—</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <span className="inline-flex rounded-md border border-primary/25 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                            {EVENTO_LABEL[m.evento] ?? m.evento}
-                          </span>
-                        </td>
-                        <td className="max-w-md px-4 py-2.5 text-xs text-muted-foreground">
-                          {m.detalle
-                            ? m.detalle
-                                .replace(/en_reparacion/g, "en reparación")
-                                .replace(/de_baja/g, "de baja")
-                            : "—"}
-                        </td>
-                        <td className="px-4 py-2.5 text-xs text-muted-foreground">
-                          {m.user_id ? (mapaUsuarios[m.user_id] ?? "Usuario") : "Sistema"}
-                        </td>
-                        <td className="px-4 py-2.5 text-right">
-                          {m.acta_id ? (
+            <p className="mb-4 text-xs text-muted-foreground">
+              Movimientos del más reciente al más antiguo, con cambios de responsable, estado y
+              observaciones separados para facilitar su lectura.
+            </p>
+            <ol className="space-y-3">
+              {movsPagina.map((m) => {
+                const eq = mapaEquipos[m.equipo_id];
+                return (
+                  <li key={m.id} className="overflow-hidden rounded-xl border border-border/70">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/25 px-4 py-3">
+                      <h3 className="text-sm font-semibold text-foreground">
+                        {EVENTO_LABEL[m.evento] ?? m.evento}
+                      </h3>
+                      <time dateTime={m.created_at} className="text-xs text-muted-foreground">
+                        {fmtFecha(m.created_at, true)}
+                      </time>
+                    </div>
+                    <div className="grid gap-4 p-4 md:grid-cols-[minmax(12rem,1fr)_minmax(0,3fr)]">
+                      <div className="min-w-0 space-y-2">
+                        {eq ? (
+                          <div>
                             <Link
-                              to="/actas/$id"
-                              params={{ id: m.acta_id }}
-                              className="text-xs font-medium text-primary hover:underline"
+                              to="/equipos/$id"
+                              params={{ id: eq.id }}
+                              className="break-all font-mono text-sm font-semibold text-primary hover:underline"
                             >
-                              Ver acta →
+                              {eq.serie}
                             </Link>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">—</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {!movsPagina.length && (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        className="px-4 py-10 text-center text-xs text-muted-foreground"
-                      >
-                        Sin movimientos de equipos asociados a este colaborador.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              {cat.nombre(eq.tipo_id)} · {cat.nombre(eq.marca_id)} {eq.modelo ?? ""}
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">Equipo no disponible</p>
+                        )}
+                        <p className="text-xs text-muted-foreground">
+                          Registrado por{" "}
+                          <span className="font-medium text-foreground">
+                            {m.user_id ? (mapaUsuarios[m.user_id] ?? "Usuario") : "Sistema"}
+                          </span>
+                        </p>
+                        {m.acta_id ? (
+                          <Link
+                            to="/actas/$id"
+                            params={{ id: m.acta_id }}
+                            className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                          >
+                            <FileSignature className="h-3.5 w-3.5" />
+                            Ver acta vinculada
+                          </Link>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">Sin acta vinculada</p>
+                        )}
+                      </div>
+                      <DetalleMovimiento detalle={m.detalle} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+            {!movsPagina.length && (
+              <p className="py-10 text-center text-sm text-muted-foreground">
+                Sin movimientos de equipos asociados a este colaborador con los filtros actuales.
+              </p>
+            )}
 
             <DataTablePagination
               total={movsFiltrados.length}

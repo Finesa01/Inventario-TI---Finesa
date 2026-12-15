@@ -292,9 +292,10 @@ describe("Integridad transaccional y fronteras de autorización", () => {
     expect(reserva.snapshot).toHaveProperty("equipos");
     expect(
       (
-        await db.query<{ used_at: unknown }>("select used_at from tokens_firma where token=$1", [
-          token,
-        ])
+        await db.query<{ used_at: unknown }>(
+          "select used_at from tokens_firma where token_hash=encode(sha256(convert_to($1,'UTF8')),'hex')",
+          [token],
+        )
       ).rows[0]!.used_at,
     ).toBeNull();
     await expect(reservar(acta, token)).rejects.toThrow(/Firma en proceso/);
@@ -305,9 +306,10 @@ describe("Integridad transaccional y fronteras de autorización", () => {
     });
     expect(
       (
-        await db.query<{ used_at: unknown }>("select used_at from tokens_firma where token=$1", [
-          token,
-        ])
+        await db.query<{ used_at: unknown }>(
+          "select used_at from tokens_firma where token_hash=encode(sha256(convert_to($1,'UTF8')),'hex')",
+          [token],
+        )
       ).rows[0]!.used_at,
     ).not.toBeNull();
     expect((await db.query("select id from auditoria where accion='FIRMA'")).rows).toHaveLength(1);
@@ -324,9 +326,10 @@ describe("Integridad transaccional y fronteras de autorización", () => {
     await expect(confirmar(acta, reserva.lease_id, true)).rejects.toThrow(/revocado|cambiaron/);
     expect(
       (
-        await db.query<{ used_at: unknown }>("select used_at from tokens_firma where token=$1", [
-          token,
-        ])
+        await db.query<{ used_at: unknown }>(
+          "select used_at from tokens_firma where token_hash=encode(sha256(convert_to($1,'UTF8')),'hex')",
+          [token],
+        )
       ).rows[0]!.used_at,
     ).toBeNull();
     await withServiceRole(db, () =>
