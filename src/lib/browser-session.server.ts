@@ -4,6 +4,7 @@ import { createClient, type Session } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { requestSocket, trustedProxy } from "./request-origin.server";
+import { databaseFetch } from "./database-telemetry.server";
 
 export const SESSION_TTL_SECONDS = 8 * 60 * 60;
 const schema = z.object({
@@ -92,7 +93,7 @@ export function establishBrowserSession(
 
 export function userSupabase(access: string) {
   return createClient<Database>(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
-    global: { headers: { Authorization: `Bearer ${access}` } },
+    global: { headers: { Authorization: `Bearer ${access}` }, fetch: databaseFetch },
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
 }

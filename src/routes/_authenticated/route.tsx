@@ -8,6 +8,7 @@ import {
   useBlocker,
 } from "@tanstack/react-router";
 import { CampanaAlertas } from "@/components/StockAlertas";
+import { FinesaLogo } from "@/components/FinesaLogo";
 import { CommandPalette, openCommandPalette } from "@/components/CommandPalette";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -634,28 +635,23 @@ function Shell() {
         {/* Brand + Alertas + Tema + Contraer */}
         <div
           className={cn(
-            "flex h-14 items-center justify-between border-b border-sidebar-border px-3.5",
+            "flex h-16 shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-3.5",
             mini && "lg:justify-center lg:px-2",
           )}
         >
           <Link
             to={me.isEmpleado ? "/mi-portal" : "/panel"}
-            className={cn("flex items-center gap-2.5", mini && "lg:hidden")}
+            aria-label="Finesa — Inventario y actas"
+            onClick={() => setOpen(false)}
+            className={cn("flex min-w-0 flex-col items-start", mini && "lg:hidden")}
           >
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground shadow-sm">
-              F
-            </div>
-            <div className="leading-none">
-              <div className="font-display text-sm font-bold tracking-tight text-sidebar-accent-foreground">
-                FINESA
-              </div>
-              <div className="mt-0.5 text-[10px] font-medium text-muted-foreground">
-                Inventario y actas
-              </div>
-            </div>
+            <FinesaLogo variant="dashboard" className="w-38" alt="" />
+            <span className="-mt-1 pl-3.5 text-[10px] font-medium text-muted-foreground">
+              Inventario y actas
+            </span>
           </Link>
 
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             {!mini && me.isStaff && <CampanaAlertas />}
             <button
               className="rounded-lg p-1.5 text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground lg:hidden"
@@ -826,9 +822,12 @@ function Shell() {
             >
               <Menu className="h-4 w-4" />
             </button>
-            <span className="font-display text-sm font-bold tracking-tight text-foreground">
-              FINESA
-            </span>
+            <Link
+              to={me.isEmpleado ? "/mi-portal" : "/panel"}
+              aria-label="Finesa — Inventario y actas"
+            >
+              <FinesaLogo variant="dashboard" className="w-40" alt="" />
+            </Link>
           </div>
         </header>
 

@@ -14,7 +14,7 @@ export type Database = {
   }
   public: {
     Tables: {
-      acta_correos: { Row: { id: string; acta_id: string; token_id: string; actor_id: string; destinatario: string; snapshot: Json; estado: string; intentos: number; created_at: string; expires_at: string; enviado_at: string | null; aceptado_at: string | null; invalidado_at: string | null; pdf_path: string | null; pdf_hash: string | null; message_id: string | null; error: string | null; declaracion: string | null; ip: string | null; user_agent: string | null }; Insert: { id: string; acta_id: string; token_id: string; actor_id: string; destinatario: string; snapshot: Json; estado: string; intentos: number; created_at: string; expires_at: string; enviado_at: string | null; aceptado_at: string | null; invalidado_at: string | null; pdf_path: string | null; pdf_hash: string | null; message_id: string | null; error: string | null; declaracion: string | null; ip: string | null; user_agent: string | null }; Update: Partial<{ id: string; acta_id: string; token_id: string; actor_id: string; destinatario: string; snapshot: Json; estado: string; intentos: number; created_at: string; expires_at: string; enviado_at: string | null; aceptado_at: string | null; invalidado_at: string | null; pdf_path: string | null; pdf_hash: string | null; message_id: string | null; error: string | null; declaracion: string | null; ip: string | null; user_agent: string | null }>; Relationships: [] }
+      acta_correos: { Row: { id: string; acta_id: string; token_id: string; actor_id: string; destinatario: string; snapshot: Json; estado: string; fase: string | null; actualizado_at: string; codigo_error: string | null; intentos: number; created_at: string; expires_at: string; enviado_at: string | null; aceptado_at: string | null; invalidado_at: string | null; pdf_path: string | null; pdf_hash: string | null; message_id: string | null; error: string | null; declaracion: string | null; ip: string | null; user_agent: string | null }; Insert: { id: string; acta_id: string; token_id: string; actor_id: string; destinatario: string; snapshot: Json; estado: string; fase: string | null; actualizado_at: string; codigo_error: string | null; intentos: number; created_at: string; expires_at: string; enviado_at: string | null; aceptado_at: string | null; invalidado_at: string | null; pdf_path: string | null; pdf_hash: string | null; message_id: string | null; error: string | null; declaracion: string | null; ip: string | null; user_agent: string | null }; Update: Partial<{ id: string; acta_id: string; token_id: string; actor_id: string; destinatario: string; snapshot: Json; estado: string; fase: string | null; actualizado_at: string; codigo_error: string | null; intentos: number; created_at: string; expires_at: string; enviado_at: string | null; aceptado_at: string | null; invalidado_at: string | null; pdf_path: string | null; pdf_hash: string | null; message_id: string | null; error: string | null; declaracion: string | null; ip: string | null; user_agent: string | null }>; Relationships: [] }
       ad_sesiones: {
         Row: { session_id: string; user_id: string; usuario_ad: string; created_at: string }
         Insert: { session_id: string; user_id: string; usuario_ad: string; created_at?: string }
@@ -1125,10 +1125,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      telemetry_database_snapshot: { Args: Record<PropertyKey, never>; Returns: Json }
+      telemetry_query_snapshot: { Args: Record<PropertyKey, never>; Returns: Json }
       puede_ver_evento_auditoria: { Args: { p_id: number }; Returns: boolean }
       correo_corporativo_valido: { Args: { p_email: string }; Returns: boolean }
       crear_acta_solicitud: { Args: { p_solicitud: string; p_payload: Json }; Returns: string }
       preparar_correo_acta: { Args: { p_acta: string; p_actor: string; p_solicitud: string; p_token: string }; Returns: Json }
+      recuperar_envio_acta_interrumpido: { Args: { p_acta: string }; Returns: number }
       consultar_aceptacion: { Args: { p_token: string }; Returns: Json }
       ad_admin_obligatorio: { Args: Record<PropertyKey, never>; Returns: boolean }
       sesion_ad_autorizada: { Args: Record<PropertyKey, never>; Returns: boolean }

@@ -15,6 +15,26 @@ BIND_IP=0.0.0.0
 # Durante restauración: ID exacto postgresImageId de manifest.json, cargado con docker load.
 POSTGRES_IMAGE=
 
+# Telemetría opcional en supabase.env. Habilitar solo tras validar la ruta al colector.
+OTEL_SDK_DISABLED=true
+OTEL_EXPORTER_OTLP_ENDPOINT=
+# Destino autorizado al habilitar: http://10.160.11.16:4318
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+OTEL_TRACES_EXPORTER=otlp
+OTEL_METRICS_EXPORTER=otlp
+OTEL_LOGS_EXPORTER=otlp
+# Opcional: métricas agregadas PostgreSQL; requiere la migración y OTEL_METRICS_EXPORTER=otlp.
+OTEL_DB_METRICS_ENABLED=false
+# Consultas reales agregadas y redactadas de pg_stat_statements (requiere migración).
+OTEL_DB_QUERIES_ENABLED=false
+OTEL_EXPORTER_OTLP_TIMEOUT=1000
+OTEL_PROPAGATORS=baggage,tracecontext
+OTEL_SERVICE_NAME=app-inventario
+OTEL_DEPLOYMENT_ENVIRONMENT=production
+# OTEL_SERVICE_VERSION se toma de RELEASE_TAG en Compose.
+# Opcional: /run/config/otel-headers/headers.json (secreto en FINESA_CONFIG_DIR/telemetry).
+OTEL_EXPORTER_OTLP_HEADERS_FILE=
+
 # Completar en app.env (solo servidor; preservar las claves Supabase importadas).
 AD_ENABLED=true
 AD_API_URL=http://10.238.56.132:8129/userinfo
@@ -26,5 +46,9 @@ AD_LDAP_URL=ldaps://CONTROLADOR.Finesa.local:636
 AD_LDAP_BASE_DN=DC=Finesa,DC=local
 AD_LDAP_BIND_DN=CUENTA_TECNICA_DE_LECTURA
 AD_LDAP_PASSWORD=SECRETO
-ACTAS_SMTP_HOST=SERVIDOR_SMTP_APROBADO
+ACTAS_SMTP_HOST=smtp-mail.outlook.com
+# Identidad EHLO/HELO del cliente SMTP; Plataforma puede indicar el DNS del servidor.
+# No es el destino SMTP ni la URL de los enlaces de firma.
+# ACTAS_SMTP_NAME=finesa-inventario.local
+ACTAS_SMTP_USER=automatizacionti@finesa.com.co
 ACTAS_SMTP_PASSWORD=SECRETO

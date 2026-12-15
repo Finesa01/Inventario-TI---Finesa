@@ -57,3 +57,4 @@ ad.env
 
 # Credenciales de envío de actas (solo en configuración privada)
 smtp.env
+telemetry.env

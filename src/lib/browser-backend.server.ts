@@ -3,6 +3,7 @@ import {
   clearBrowserSession,
   resolveBrowserSession,
 } from "./browser-session.server";
+import { databaseFetch } from "./database-telemetry.server";
 
 const json = (value: unknown, status = 200) =>
   Response.json(value, {
@@ -297,7 +298,7 @@ export async function handleBrowserBackend(request: Request): Promise<Response |
         return json({ error: "Solicitud demasiado grande." }, 413);
       }
     }
-    const upstream = await fetch(target, {
+    const upstream = await databaseFetch(target, {
       method: request.method,
       headers,
       body,

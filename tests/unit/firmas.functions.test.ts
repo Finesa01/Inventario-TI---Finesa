@@ -137,7 +137,13 @@ describe("aceptación expresa por correo", () => {
       },
       { userId: ACTA, supabase: sb.client },
     );
-    expect(result).toEqual({ actaId: ACTA, enviado: false, error: "SMTP no disponible" });
+    expect(result).toEqual({
+      actaId: ACTA,
+      enviado: false,
+      enProceso: false,
+      solicitudId: ACTA,
+      error: "SMTP no disponible",
+    });
   });
   it("no expone estado de correo de otra acta", async () => {
     const sb = crearSupabaseMock({ onQuery: () => ({ data: null }) });
@@ -145,6 +151,31 @@ describe("aceptación expresa por correo", () => {
       "disponible",
     );
   });
+  it.each([
+    [60_000, "enviando"],
+    [360_000, "incierto"],
+  ])(
+    "consulta el estado persistido tras recuperar interrupciones (%s ms)",
+    async (elapsed, estado) => {
+      const sb = crearSupabaseMock({ onQuery: () => ({ data: { id: ACTA } }) });
+      h.admin = crearSupabaseMock({
+        onQuery: () => ({
+          data: {
+            id: ACTA,
+            estado,
+            intentos: 3,
+            created_at: new Date(Date.now() - Number(elapsed)).toISOString(),
+          },
+        }),
+      }) as unknown as typeof h.admin;
+      expect(await call(estadoCorreoActa, { actaId: ACTA }, { supabase: sb.client })).toMatchObject(
+        { estado },
+      );
+      expect(h.admin.client.rpc).toHaveBeenCalledWith("recuperar_envio_acta_interrumpido", {
+        p_acta: ACTA,
+      });
+    },
+  );
   it("descarga el original con Storage del usuario, sin elevar a cliente admin", async () => {
     const sb = crearSupabaseMock({
       onQuery: () => ({ data: { id: ACTA, pdf_path: `${ACTA}/original.pdf` } }),

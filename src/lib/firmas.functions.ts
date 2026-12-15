@@ -66,7 +66,14 @@ export const crearYEnviarActa = createServerFn({ method: "POST" })
         .single();
       if (a.error || !a.data || a.data.tecnico_id !== context.userId)
         throw new Error("No se pudo comprobar el acta creada.");
-      if (a.data.estado !== "pendiente") return { actaId, enviado: true, error: null };
+      if (a.data.estado !== "pendiente")
+        return {
+          actaId,
+          enviado: true,
+          enProceso: false,
+          solicitudId: data.solicitudId,
+          error: null,
+        };
       const copia = await copiarFirmaTecnico(supabaseAdmin, a.data, context.userId);
       if (!copia.ok)
         throw new Error("No se pudo asociar la firma del técnico. Reintente desde el detalle.");
@@ -78,6 +85,8 @@ export const crearYEnviarActa = createServerFn({ method: "POST" })
       return {
         actaId,
         enviado: false,
+        enProceso: false,
+        solicitudId: data.solicitudId,
         error:
           error instanceof Error
             ? error.message
@@ -112,27 +121,22 @@ export const estadoCorreoActa = createServerFn({ method: "POST" })
     const a = await context.supabase.from("actas").select("id").eq("id", data.actaId).maybeSingle();
     if (a.error || !a.data) throw new Error("Acta no disponible.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const recuperacion = await supabaseAdmin.rpc("recuperar_envio_acta_interrumpido", {
+      p_acta: data.actaId,
+    });
+    if (recuperacion.error)
+      throw new Error("No se pudo comprobar el estado del envío. Intente nuevamente.");
     const result = await supabaseAdmin
       .from("acta_correos")
-      .select("id,destinatario,estado,intentos,created_at,expires_at,enviado_at,aceptado_at,error")
+      .select(
+        "id,destinatario,estado,fase,actualizado_at,codigo_error,intentos,created_at,expires_at,enviado_at,aceptado_at,error",
+      )
       .eq("acta_id", data.actaId)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
     if (result.error) throw new Error("No se pudo consultar el envío.");
-    const row = result.data;
-    if (
-      row &&
-      ["preparando", "enviando"].includes(row.estado) &&
-      Date.now() - new Date(row.created_at).getTime() > 180000
-    ) {
-      return {
-        ...row,
-        estado: row.estado === "enviando" ? "incierto" : "error",
-        error: "El proceso se interrumpió. Revise el correo antes de reenviar.",
-      };
-    }
-    return row;
+    return result.data;
   });
 
 export const obtenerActaPorToken = createServerFn({ method: "POST" })

@@ -12,7 +12,7 @@ import { obtenerMiFirma } from "@/lib/ajustes.functions";
 import { urlArchivo } from "@/lib/firmas.functions";
 import { descargarPdfActa } from "@/lib/descargarPdf";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/me";
 import { useCatalogos } from "@/lib/catalogos";
@@ -1240,7 +1240,8 @@ function CambiarEstado({
   const qc = useQueryClient();
   const nav = useNavigate();
   const crearEnviar = useServerFn(crearYEnviarActa);
-  const [solicitud, setSolicitud] = useState({ json: "", id: "" });
+  const solicitud = useRef({ json: "", id: "" });
+  const guardandoRef = useRef(false);
   const verFirma = useServerFn(obtenerMiFirma);
   const [conting, setConting] = useState(false);
   const [contEq, setContEq] = useState("");
@@ -1267,22 +1268,30 @@ function CambiarEstado({
       ).data ?? [],
   });
   async function guardar() {
-    if (guardando) return;
+    if (guardandoRef.current) return;
     if (!motivo.trim()) return toast.error("El motivo es obligatorio");
     const usarC = estado === "en_reparacion" && conting && puedeConting;
     if (usarC && (!contEq || !contHasta))
       return toast.error("Seleccione el equipo y la fecha de contingencia");
+    guardandoRef.current = true;
     setGuardando(true);
+    const limite = AbortSignal.timeout(30_000);
     let bajaPath: string | null = null;
     let guardado = false;
     try {
       let actaId: string | null = null;
-      let resultadoCorreo: { enviado: boolean; error: string | null } | null = null;
+      let resultadoCorreo: { enviado: boolean; enProceso: boolean; error: string | null } | null =
+        null;
       if (usarC) {
-        const firmaActual = await verFirma();
+        const firmaActual = await verFirma({ signal: limite });
         if (!firmaActual.url)
           throw new Error("Registre su firma en Configuración antes de crear el acta de préstamo.");
-        const emp = await supabase.from("empleados").select("email").eq("id", empleadoId!).single();
+        const emp = await supabase
+          .from("empleados")
+          .select("email")
+          .eq("id", empleadoId!)
+          .abortSignal(limite)
+          .single();
         if (emp.error || !correoCorporativoValido(emp.data?.email))
           throw new Error(ERROR_CORREO_CORPORATIVO);
         const payload = {
@@ -1294,9 +1303,11 @@ function CambiarEstado({
           proveedor: prov || null,
         };
         const json = JSON.stringify(payload);
-        const key = solicitud.json === json ? solicitud.id : crypto.randomUUID();
-        setSolicitud({ json, id: key });
-        const result = await crearEnviar({ data: { solicitudId: key, payload } });
+        if (solicitud.current.json !== json) solicitud.current = { json, id: crypto.randomUUID() };
+        const result = await crearEnviar({
+          data: { solicitudId: solicitud.current.id, payload },
+          signal: limite,
+        });
         actaId = result.actaId;
         resultadoCorreo = result;
       } else {
@@ -1327,7 +1338,9 @@ function CambiarEstado({
         qc.invalidateQueries({ queryKey: [k] }),
       );
       if (actaId) {
-        if (resultadoCorreo?.enviado)
+        if (resultadoCorreo?.enProceso)
+          toast.success("Acta creada; el envío continúa en su detalle.");
+        else if (resultadoCorreo?.enviado)
           toast.success("Acta de préstamo enviada al correo corporativo.");
         else
           toast.warning(
@@ -1336,7 +1349,11 @@ function CambiarEstado({
         nav({ to: "/actas/$id", params: { id: actaId } });
       } else toast.success("Estado actualizado");
     } catch (error) {
-      toast.error(errMsg(error));
+      if (usarC && limite.aborted)
+        toast.warning(
+          "No se confirmó la creación a tiempo. Reintente sin cambiar los datos para recuperar la misma acta.",
+        );
+      else toast.error(errMsg(error));
       if (bajaPath && !guardado) {
         const { error: cleanupError } = await supabase.storage.from("facturas").remove([bajaPath]);
         if (cleanupError)
@@ -1345,6 +1362,7 @@ function CambiarEstado({
           );
       }
     } finally {
+      guardandoRef.current = false;
       setGuardando(false);
     }
   }
