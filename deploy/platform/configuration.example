@@ -46,8 +46,9 @@ AD_LDAP_URL=ldaps://CONTROLADOR.Finesa.local:636
 AD_LDAP_BASE_DN=DC=Finesa,DC=local
 AD_LDAP_BIND_DN=CUENTA_TECNICA_DE_LECTURA
 AD_LDAP_PASSWORD=SECRETO
-ACTAS_SMTP_HOST=smtp.office365.com
+ACTAS_SMTP_HOST=smtp-mail.outlook.com
 # Identidad EHLO/HELO del cliente SMTP; Plataforma puede indicar el DNS del servidor.
 # No es el destino SMTP ni la URL de los enlaces de firma.
-ACTAS_SMTP_NAME=finesa-inventario.local
+# ACTAS_SMTP_NAME=finesa-inventario.local
+ACTAS_SMTP_USER=automatizacionti@finesa.com.co
 ACTAS_SMTP_PASSWORD=SECRETO

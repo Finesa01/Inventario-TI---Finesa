@@ -79,6 +79,7 @@ export function crearSupabaseMock(opts: { onQuery?: Responder; onRpc?: RpcRespon
       order: () => b,
       range: () => b,
       limit: () => b,
+      abortSignal: () => b,
       maybeSingle() {
         q.single = true;
         registrar();

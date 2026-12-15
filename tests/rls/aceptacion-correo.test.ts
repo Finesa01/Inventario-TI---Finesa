@@ -31,6 +31,26 @@ describe("actas aceptadas por correo", () => {
         [token],
       ),
     );
+  const prepararSinEnviar = async () => {
+    const acta = await crear();
+    const solicitud = randomUUID();
+    const token = createHash("sha256").update(solicitud).digest("hex");
+    await db.query("update actas set tecnico_firma_path='tecnico.png' where id=$1", [acta]);
+    await withServiceRole(db, () =>
+      db.query("select preparar_correo_acta($1,$2,$3,$4)", [acta, ADMIN, solicitud, token]),
+    );
+    return { acta, solicitud };
+  };
+  const recuperar = (acta: string) =>
+    withServiceRole(
+      db,
+      async () =>
+        (
+          await db.query<{ total: number }>("select recuperar_envio_acta_interrumpido($1) total", [
+            acta,
+          ])
+        ).rows[0]!.total,
+    );
   beforeEach(async () => {
     db = await createTestDatabase();
     await crearUsuario(db, ADMIN, "admin@finesa.com.co", "Admin");
@@ -174,5 +194,179 @@ describe("actas aceptadas por correo", () => {
     expect(
       (await db.query("select id from acta_correos where estado='revocado'")).rows,
     ).toHaveLength(1);
+  });
+
+  it("registra fases y hora del progreso sin añadir eventos por cada fase", async () => {
+    const { solicitud } = await prepararSinEnviar();
+    const fases = [
+      "preparando_pdf",
+      "conectando",
+      "negociando_tls",
+      "autenticando",
+      "remitente",
+      "destinatario",
+      "transfiriendo",
+      "confirmando",
+      "reintentando",
+    ];
+    const before = (
+      await db.query<{ hora: Date; fase: string | null; codigo: string | null }>(
+        "select actualizado_at hora,fase,codigo_error codigo from acta_correos where id=$1",
+        [solicitud],
+      )
+    ).rows[0]!;
+    expect(before.fase).toBeNull();
+    expect(before.codigo).toBeNull();
+    expect(before.hora).toBeTruthy();
+    const events = (await db.query("select id from auditoria where accion='CORREO'")).rows.length;
+    await withServiceRole(db, async () => {
+      for (const fase of fases) {
+        const row = (
+          await db.query<{ fase: string; actualizada: boolean }>(
+            "update acta_correos set fase=$2,actualizado_at='2000-01-01' where id=$1 returning fase,actualizado_at>$3::timestamptz actualizada",
+            [solicitud, fase, before.hora],
+          )
+        ).rows[0]!;
+        expect(row).toEqual({ fase, actualizada: true });
+      }
+      await expect(
+        db.query("update acta_correos set fase='desconocida' where id=$1", [solicitud]),
+      ).rejects.toThrow(/acta_correos_fase_valida/);
+      await expect(
+        db.query("update acta_correos set codigo_error='detalle del servidor' where id=$1", [
+          solicitud,
+        ]),
+      ).rejects.toThrow(/acta_correos_codigo_error_seguro/);
+      await db.query("update acta_correos set codigo_error='SMTP_TIMEOUT' where id=$1", [
+        solicitud,
+      ]);
+    });
+    expect((await db.query("select id from auditoria where accion='CORREO'")).rows).toHaveLength(
+      events,
+    );
+  });
+
+  it("recupera fases interrumpidas con estado conservador, auditoría y tokens intactos", async () => {
+    const { acta, solicitud } = await prepararSinEnviar();
+    const tokenAntes = (await db.query("select * from tokens_firma where acta_id=$1", [acta])).rows;
+    const actaAntes = (await db.query("select * from actas where id=$1", [acta])).rows;
+    const escenarios = [
+      ["preparando", null, "error"],
+      ["preparando", "preparando_pdf", "error"],
+      ["enviando", "conectando", "incierto"],
+      ["enviando", "negociando_tls", "incierto"],
+      ["enviando", "autenticando", "incierto"],
+      ["enviando", "remitente", "incierto"],
+      ["enviando", "destinatario", "incierto"],
+      ["enviando", "reintentando", "incierto"],
+      ["enviando", "transfiriendo", "incierto"],
+      ["enviando", "confirmando", "incierto"],
+      ["enviando", null, "incierto"],
+    ];
+    for (const [estado, fase, esperado] of escenarios) {
+      await withServiceRole(db, () =>
+        db.query(
+          "update acta_correos set estado=$2,fase=$3,created_at=clock_timestamp()-interval '4 minutes',codigo_error=null,error=null where id=$1",
+          [solicitud, estado, fase],
+        ),
+      );
+      const eventosAntes = (await db.query("select id from auditoria where accion='CORREO'")).rows
+        .length;
+      expect(await recuperar(acta)).toBe(1);
+      expect(await recuperar(acta)).toBe(0);
+      const row = (
+        await db.query<{
+          estado: string;
+          codigo_error: string;
+          error: string;
+          fase: string | null;
+        }>("select estado,codigo_error,error,fase from acta_correos where id=$1", [solicitud])
+      ).rows[0]!;
+      expect(row.estado).toBe(esperado);
+      expect(row.fase).toBe(fase);
+      expect(row.codigo_error).toBe(
+        esperado === "incierto" ? "ENVIO_INCIERTO" : "ENVIO_INTERRUMPIDO",
+      );
+      expect(row.error).toContain(
+        esperado === "incierto" ? "podría haber sido recibido" : "antes de transferir",
+      );
+      expect((await db.query("select id from auditoria where accion='CORREO'")).rows).toHaveLength(
+        eventosAntes + 1,
+      );
+    }
+    expect((await db.query("select * from tokens_firma where acta_id=$1", [acta])).rows).toEqual(
+      tokenAntes,
+    );
+    expect((await db.query("select * from actas where id=$1", [acta])).rows).toEqual(actaAntes);
+  });
+
+  it("conserva el bloqueo de tres minutos y no altera envíos recientes o finalizados", async () => {
+    const { acta, solicitud } = await prepararSinEnviar();
+    expect(await recuperar(acta)).toBe(0);
+    await withServiceRole(db, () =>
+      expect(
+        db.query("select preparar_correo_acta($1,$2,$3,$4)", [
+          acta,
+          ADMIN,
+          randomUUID(),
+          "f".repeat(64),
+        ]),
+      ).rejects.toThrow(/Envío en proceso/),
+    );
+    for (const estado of ["enviado", "error", "incierto", "revocado"]) {
+      await db.query(
+        "update acta_correos set estado=$2,created_at=clock_timestamp()-interval '4 minutes' where id=$1",
+        [solicitud, estado],
+      );
+      const antes = (await db.query("select * from acta_correos where id=$1", [solicitud])).rows;
+      expect(await recuperar(acta)).toBe(0);
+      expect((await db.query("select * from acta_correos where id=$1", [solicitud])).rows).toEqual(
+        antes,
+      );
+    }
+    await db.query(
+      "update acta_correos set estado='enviando',invalidado_at=clock_timestamp() where id=$1",
+      [solicitud],
+    );
+    expect(await recuperar(acta)).toBe(0);
+    await db.query(
+      "update acta_correos set estado='aceptado',invalidado_at=null,aceptado_at=clock_timestamp() where id=$1",
+      [solicitud],
+    );
+    const aceptado = (await db.query("select * from acta_correos where id=$1", [solicitud])).rows;
+    expect(await recuperar(acta)).toBe(0);
+    await withServiceRole(db, () =>
+      expect(
+        db.query("update acta_correos set fase='confirmando' where id=$1", [solicitud]),
+      ).rejects.toThrow(/aceptación es inmutable/),
+    );
+    expect((await db.query("select * from acta_correos where id=$1", [solicitud])).rows).toEqual(
+      aceptado,
+    );
+  });
+
+  it("reserva recuperación al servidor y mantiene el aislamiento entre actas", async () => {
+    const { acta, solicitud } = await prepararSinEnviar();
+    await db.query(
+      "update acta_correos set created_at=clock_timestamp()-interval '4 minutes' where id=$1",
+      [solicitud],
+    );
+    await withUser(db, ADMIN, () =>
+      expect(db.query("select recuperar_envio_acta_interrumpido($1)", [acta])).rejects.toThrow(
+        /permission denied/,
+      ),
+    );
+    await expect(db.query("select recuperar_envio_acta_interrumpido($1)", [acta])).rejects.toThrow(
+      /exclusiva del servidor/,
+    );
+    expect(await recuperar(randomUUID())).toBe(0);
+    expect(
+      (
+        await db.query<{ estado: string }>("select estado from acta_correos where id=$1", [
+          solicitud,
+        ])
+      ).rows[0]!.estado,
+    ).toBe("preparando");
+    expect(await recuperar(acta)).toBe(1);
   });
 });

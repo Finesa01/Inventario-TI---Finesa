@@ -20,7 +20,7 @@ referencia; los despliegues se identifican por el commit completo aprobado en es
 | Entrada    | TCP 443 desde los CIDR autorizados; ninguna publicación de PostgreSQL ni Supabase Studio                                                                  |
 | Salida AD  | URL del microservicio, claves AES originales y ruta de red; LDAPS TCP 636 al controlador, DNS corporativo y CA de confianza                               |
 | Directorio | Base DN y cuenta técnica con lectura de sAMAccountName, displayName, mail y userAccountControl; sin privilegios de administrador de dominio               |
-| Correo     | Servidor SMTP aprobado, TCP 587, STARTTLS, buzón notificaciones@finesa.com.co y contraseña privada                                                        |
+| Correo     | Servidor SMTP aprobado, TCP 587, STARTTLS, buzón automatizacionti@finesa.com.co y contraseña privada                                                        |
 | Operación  | Hora sincronizada, respaldos fuera del servidor, monitoreo, responsable de recuperación y renovación de certificados                                      |
 
 La referencia de recursos procede de [Supabase](https://supabase.com/docs/guides/self-hosting/docker);

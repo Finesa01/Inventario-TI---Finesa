@@ -66,6 +66,7 @@ function NuevaActa() {
   const [loading, setLoading] = useState(false);
   const crearEnviar = useServerFn(crearYEnviarActa);
   const solicitud = useRef({ json: "", id: "" });
+  const creando = useRef(false);
   const verFirma = useServerFn(obtenerMiFirma);
   const miFirma = useQuery({ queryKey: ["mi-firma"], queryFn: () => verFirma() });
 
@@ -165,7 +166,7 @@ function NuevaActa() {
     return <p className="text-muted-foreground">No tiene permiso para crear actas.</p>;
 
   async function crear() {
-    if (loading) return;
+    if (creando.current) return;
     if (!correoCorporativoValido(emps.data?.find((e) => e.id === empleadoId)?.email))
       return toast.error(ERROR_CORREO_CORPORATIVO);
     if (miFirma.isPending || miFirma.isError)
@@ -180,7 +181,9 @@ function NuevaActa() {
       (!sel.some((i) => dirDe(i) === "entrega") || !sel.some((i) => dirDe(i) === "devolucion"))
     )
       return toast.error("Un cambio necesita al menos un equipo que devuelve y uno que recibe");
+    creando.current = true;
     setLoading(true);
+    const limite = AbortSignal.timeout(30_000);
     try {
       const payload = {
         modo: "acta" as const,
@@ -203,15 +206,24 @@ function NuevaActa() {
       };
       const json = JSON.stringify(payload);
       if (solicitud.current.json !== json) solicitud.current = { json, id: crypto.randomUUID() };
-      const result = await crearEnviar({ data: { solicitudId: solicitud.current.id, payload } });
+      const result = await crearEnviar({
+        data: { solicitudId: solicitud.current.id, payload },
+        signal: limite,
+      });
       const actaId = result.actaId;
       ["actas", "panel", "equipos"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
-      if (result.enviado) toast.success("Acta creada y enviada al correo corporativo.");
+      if (result.enProceso) toast.success("Acta creada; el envío continúa en su detalle.");
+      else if (result.enviado) toast.success("Acta creada y enviada al correo corporativo.");
       else toast.warning(result.error || "Acta creada. Reintente el envío desde el detalle.");
       nav({ to: "/actas/$id", params: { id: actaId } });
     } catch (e) {
-      toast.error(errMsg(e));
+      if (limite.aborted)
+        toast.warning(
+          "No se confirmó la creación a tiempo. Reintente sin cambiar los datos para recuperar la misma acta.",
+        );
+      else toast.error(errMsg(e));
     } finally {
+      creando.current = false;
       setLoading(false);
     }
   }
@@ -697,7 +709,7 @@ function NuevaActa() {
             }
           >
             {loading
-              ? "Generando acta…"
+              ? "Creando acta…"
               : `Crear acta y enviar por correo (${sel.length} equipo${sel.length === 1 ? "" : "s"})`}
           </Button>
         </div>

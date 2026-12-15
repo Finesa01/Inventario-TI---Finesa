@@ -1,47 +1,66 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import nodemailer from "nodemailer";
 import { correoCorporativoValido } from "@/lib/aceptacion";
-import { clasificarErrorCorreo, mensajeActa, transporteCorreo } from "@/lib/correo.server";
+import {
+  buzonCorreo,
+  clasificarErrorCorreo,
+  mensajeActa,
+  transporteCorreo,
+} from "@/lib/correo.server";
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 describe("correo de actas", () => {
-  it("usa Microsoft 365 con identidad EHLO explícita y TLS obligatorio", () => {
+  it("conserva el servidor original con resolución del sistema y TLS obligatorio", () => {
     vi.stubEnv("ACTAS_SMTP_PASSWORD", "test-only");
     vi.stubEnv("ACTAS_SMTP_HOST", "");
     vi.stubEnv("ACTAS_SMTP_NAME", "");
+    vi.stubEnv("ACTAS_SMTP_USER", "");
     const create = vi.spyOn(nodemailer, "createTransport");
     const transport = transporteCorreo();
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
-        host: "smtp.office365.com",
-        name: "finesa-inventario.local",
+        host: "smtp-mail.outlook.com",
+        getSocket: expect.any(Function),
         port: 587,
         secure: false,
         requireTLS: true,
+        auth: { user: "automatizacionti@finesa.com.co", pass: "test-only" },
         tls: { minVersion: "TLSv1.2", rejectUnauthorized: true },
-        socketTimeout: 60_000,
+        socketTimeout: 25_000,
         logger: false,
         debug: false,
       }),
     );
+    expect(create.mock.calls[0]?.[0]).not.toHaveProperty("name");
     transport.close();
   });
   it("respeta el servidor y la identidad configurados por Plataforma", () => {
     vi.stubEnv("ACTAS_SMTP_PASSWORD", "test-only");
     vi.stubEnv("ACTAS_SMTP_HOST", "smtp.example.test");
     vi.stubEnv("ACTAS_SMTP_NAME", "inventario.example.test");
+    vi.stubEnv("ACTAS_SMTP_USER", " BUZON.PRUEBA@FINESA.COM.CO ");
     const create = vi.spyOn(nodemailer, "createTransport");
     const transport = transporteCorreo();
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         host: "smtp.example.test",
         name: "inventario.example.test",
+        auth: { user: "buzon.prueba@finesa.com.co", pass: "test-only" },
       }),
     );
     transport.close();
   });
+  it.each(["externo@example.com", "a@finesa.com.co\r\nBcc: b@finesa.com.co", " "])(
+    "rechaza un remitente SMTP inválido sin divulgar su contenido",
+    (user) => {
+      vi.stubEnv("ACTAS_SMTP_USER", user);
+      expect(() => buzonCorreo()).toThrow(
+        "Configure ACTAS_SMTP_USER con un buzón válido @finesa.com.co.",
+      );
+    },
+  );
   it("identifica la falta de respuesta SMTP sin divulgar datos del servidor", () => {
     const result = clasificarErrorCorreo({
       code: "ETIMEDOUT",
@@ -76,6 +95,7 @@ describe("correo de actas", () => {
     expect(clasificarErrorCorreo({ responseCode: 451 })).toMatchObject({ transitorio: true });
   });
   it("escapa datos y mantiene adjunto y Message-ID estables", () => {
+    vi.stubEnv("ACTAS_SMTP_USER", " BUZON.PRUEBA@FINESA.COM.CO ");
     const mail = mensajeActa({
       numero: 1,
       tipo: "entrega",
@@ -90,5 +110,6 @@ describe("correo de actas", () => {
     expect(mail.html).toContain("Revisar y aceptar acta");
     expect(mail.attachments).toHaveLength(1);
     expect(mail.messageId).toBe("<acta-abc@finesa.com.co>");
+    expect(mail.from.address).toBe("buzon.prueba@finesa.com.co");
   });
 });

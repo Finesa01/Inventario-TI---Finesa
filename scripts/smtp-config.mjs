@@ -7,7 +7,7 @@ export function readSmtpConfig(runtime) {
   if (!existsSync(path)) return {};
   const config = parseEnv(readFileSync(path, "utf8"));
   return Object.fromEntries(
-    ["ACTAS_SMTP_HOST", "ACTAS_SMTP_NAME", "ACTAS_SMTP_PASSWORD"]
+    ["ACTAS_SMTP_HOST", "ACTAS_SMTP_NAME", "ACTAS_SMTP_USER", "ACTAS_SMTP_PASSWORD"]
       .filter((key) => config[key] !== undefined)
       .map((key) => [key, config[key]]),
   );
