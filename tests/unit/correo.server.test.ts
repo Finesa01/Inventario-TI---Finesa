@@ -71,6 +71,38 @@ describe("correo de actas", () => {
     expect(result.mensaje).toContain("tiempo límite");
     expect(result.mensaje).not.toContain("secreto");
   });
+  it("muestra la causa de un corte envuelto en ESOCKET sin atribuir su origen", () => {
+    const result = clasificarErrorCorreo({
+      code: "ESOCKET",
+      originalCode: "ECONNRESET",
+      fase: "negociando_tls",
+    });
+    expect(result).toMatchObject({ codigo: "ECONNRESET", transitorio: true, incierto: false });
+    expect(result.mensaje).toContain("conexión cifrada");
+    expect(result.mensaje).not.toContain("Plataforma");
+  });
+  it("un certificado inválido envuelto en ESOCKET no es un fallo transitorio", () => {
+    const result = clasificarErrorCorreo({
+      code: "ESOCKET",
+      originalCode: "CERT_HAS_EXPIRED",
+      fase: "negociando_tls",
+    });
+    expect(result).toMatchObject({
+      codigo: "CERT_HAS_EXPIRED",
+      transitorio: false,
+      incierto: false,
+    });
+    expect(result.mensaje).toContain("certificado");
+  });
+  it("descarta códigos originales no permitidos sin revelar su contenido", () => {
+    const result = clasificarErrorCorreo({
+      code: "ESOCKET",
+      originalCode: "secreto /firmar/token-privado",
+      fase: "negociando_tls",
+    });
+    expect(result.codigo).toBe("ESOCKET");
+    expect(JSON.stringify(result)).not.toContain("secreto");
+  });
   it.each(["ANA@FINESA.COM.CO", " ana.perez@finesa.com.co "])("acepta %s", (v) =>
     expect(correoCorporativoValido(v)).toBe(true),
   );

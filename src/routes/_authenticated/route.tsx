@@ -645,7 +645,7 @@ function Shell() {
             onClick={() => setOpen(false)}
             className={cn("flex min-w-0 flex-col items-start", mini && "lg:hidden")}
           >
-            <FinesaLogo className="w-38" alt="" />
+            <FinesaLogo variant="dashboard" className="w-38" alt="" />
             <span className="-mt-1 pl-3.5 text-[10px] font-medium text-muted-foreground">
               Inventario y actas
             </span>
@@ -826,7 +826,7 @@ function Shell() {
               to={me.isEmpleado ? "/mi-portal" : "/panel"}
               aria-label="Finesa — Inventario y actas"
             >
-              <FinesaLogo className="w-40" alt="" />
+              <FinesaLogo variant="dashboard" className="w-40" alt="" />
             </Link>
           </div>
         </header>

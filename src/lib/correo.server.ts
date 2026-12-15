@@ -109,8 +109,25 @@ const fases: FaseCorreo[] = [
   "confirmando",
 ];
 
+/** Nodemailer envuelve errores de red y certificados en ESOCKET; conservar sólo códigos conocidos. */
+function codigoErrorCorreo(error: { code?: string; originalCode?: string }) {
+  if (
+    ["ESOCKET", "ETLS"].includes(error?.code ?? "") &&
+    codigosSeguros.has(error?.originalCode ?? "")
+  )
+    return error.originalCode!;
+  return codigosSeguros.has(error?.code ?? "") ? error.code! : "SMTP_ERROR";
+}
+
 export function clasificarErrorCorreo(error: unknown) {
-  const e = error as { code?: string; responseCode?: number; command?: string; fase?: FaseCorreo };
+  const e = error as {
+    code?: string;
+    originalCode?: string;
+    responseCode?: number;
+    command?: string;
+    fase?: FaseCorreo;
+  };
+  const codigoSistema = codigoErrorCorreo(e);
   const code =
     typeof e?.responseCode === "number" && e.responseCode >= 400 && e.responseCode <= 599
       ? e.responseCode
@@ -124,7 +141,7 @@ export function clasificarErrorCorreo(error: unknown) {
     "EPIPE",
     "ESOCKET",
     "ABORT_ERR",
-  ].includes(e?.code ?? "");
+  ].includes(codigoSistema);
   const datosIniciados = fase
     ? ["transfiriendo", "confirmando"].includes(fase)
     : !["CONN", "EHLO", "HELO", "STARTTLS", "AUTH", "MAIL FROM", "RCPT TO"].some((command) =>
@@ -134,8 +151,8 @@ export function clasificarErrorCorreo(error: unknown) {
   const incierto = !code && datosIniciados;
   const transitorio =
     !incierto &&
-    (code ? code < 500 : network || ["EDNS", "ENOTFOUND", "EAI_AGAIN"].includes(e?.code ?? ""));
-  const codigo = code ? `SMTP_${code}` : codigosSeguros.has(e?.code ?? "") ? e.code! : "SMTP_ERROR";
+    (code ? code < 500 : network || ["EDNS", "ENOTFOUND", "EAI_AGAIN"].includes(codigoSistema));
+  const codigo = code ? `SMTP_${code}` : codigoSistema;
   const paso =
     fase === "autenticando"
       ? " al autenticar el buzón"
@@ -148,13 +165,13 @@ export function clasificarErrorCorreo(error: unknown) {
             : "";
   const mensaje = incierto
     ? "No se pudo confirmar la respuesta SMTP. El correo podría haberse entregado; revise antes de reenviar."
-    : e?.code === "EAUTH" || code === 535
+    : codigoSistema === "EAUTH" || code === 535
       ? "El servidor SMTP rechazó la autenticación del buzón. Revise sus credenciales y la habilitación de SMTP AUTH."
-      : ["ETIMEDOUT", "ABORT_ERR"].includes(e?.code ?? "")
+      : ["ETIMEDOUT", "ABORT_ERR"].includes(codigoSistema)
         ? `El servidor de correo no respondió dentro del tiempo límite${paso}. El acta está guardada; reintente desde su detalle.`
         : network
-          ? `Se interrumpió la conexión con el servidor de correo${paso}. El acta está guardada; revise la conectividad SMTP con Plataforma.`
-          : ["EDNS", "ENOTFOUND", "EAI_AGAIN"].includes(e?.code ?? "")
+          ? `Se interrumpió la conexión con el servidor de correo${paso}. El acta está guardada; reintente desde su detalle. Este error no identifica por sí solo el origen del corte.`
+          : ["EDNS", "ENOTFOUND", "EAI_AGAIN"].includes(codigoSistema)
             ? "No se pudo resolver la dirección del servidor de correo. Revise el DNS con Plataforma."
             : codigo.includes("CERT") ||
                 codigo === "ETLS" ||
@@ -191,12 +208,8 @@ export async function enviarCorreoConLimite(
     options.onProgress?.(fase);
     return result;
   } catch (error) {
-    const e = error as { code?: string; responseCode?: number };
-    const code = signal.aborted
-      ? "ETIMEDOUT"
-      : codigosSeguros.has(e?.code ?? "")
-        ? e.code!
-        : "SMTP_ERROR";
+    const e = error as { code?: string; originalCode?: string; responseCode?: number };
+    const code = signal.aborted ? "ETIMEDOUT" : codigoErrorCorreo(e);
     const safe = { code, responseCode: e?.responseCode, fase };
     throw Object.assign(new Error(clasificarErrorCorreo(safe).mensaje), safe);
   } finally {

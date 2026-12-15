@@ -154,4 +154,18 @@ describe("plazo y diagnóstico SMTP sin enviar correo", () => {
     expect(error.message).not.toContain("persona-privada");
     expect(transport.close).toHaveBeenCalledOnce();
   });
+  it("conserva el código original de un corte y elimina los detalles de conexión", async () => {
+    const transport = transporteSimulado(async () => {
+      throw Object.assign(new Error("detalle-privado"), {
+        code: "ESOCKET",
+        originalCode: "ECONNRESET",
+        response: "detalle-privado",
+      });
+    });
+    const error = await enviarCorreoConLimite(mail()).catch((e) => e);
+    expect(error).toMatchObject({ code: "ECONNRESET", fase: "conectando" });
+    expect(error.message).not.toContain("detalle-privado");
+    expect(clasificarErrorCorreo(error)).toMatchObject({ transitorio: true, incierto: false });
+    expect(transport.close).toHaveBeenCalledOnce();
+  });
 });

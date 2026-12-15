@@ -28,6 +28,10 @@ ACTAS_SMTP_USER define tanto el usuario de autenticación como el remitente; por
 
 Para comprobar conexión y autenticación, ejecutar **node scripts/check-smtp.mjs**. Con **--send-test** envía una prueba al mismo buzón configurado, sin crear actas. Si Microsoft rechaza la autenticación, revisar el buzón y SMTP AUTH; no se cambia de servidor ni se deshabilita TLS automáticamente.
 
+Agregar **--diagnose** muestra las fases, el tiempo transcurrido, las IP y puertos de la conexión TCP y la confirmación de TLS, sin comandos de autenticación, respuestas SMTP ni contenido del correo. Ante un tiempo límite, distingue `CONNECT_TIMEOUT`, `GREETING_TIMEOUT`, `UPGRADE_TIMEOUT` o `SOCKET_TIMEOUT` cuando Nodemailer lo informa. La confirmación TLS observa un evento interno de la versión instalada; su ausencia por sí sola no prueba que TLS haya fallado. La prueba de envío utiliza una sola conexión: no abre una sesión adicional de verificación antes de enviar. Ante un error, se informa su código controlado y la última fase alcanzada. Conservar estas salidas de diagnóstico fuera del repositorio y de carpetas sincronizadas.
+
+Nodemailer puede envolver un error del sistema en **ESOCKET**. Se conserva `originalCode` únicamente cuando pertenece a la lista de códigos permitidos: por ejemplo, **ECONNRESET** identifica un corte de conexión, mientras **CERT_HAS_EXPIRED** identifica un certificado vencido y no se reintenta como fallo transitorio. El corte no identifica por sí solo qué equipo o servicio lo produjo. Para localizarlo, correlacionar la hora de la prueba con los registros de conexión del equipo, la salida SMTP y Microsoft; una prueba exitosa aislada no confirma que la intermitencia desapareció.
+
 ## Redes autorizadas
 
 En **lan.json**, configurar allowedNetworks con:
