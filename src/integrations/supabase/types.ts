@@ -277,6 +277,7 @@ export type Database = {
           despues: Json | null
           detalle: string | null
           id: number
+          owner_id: string | null
           registro_id: string | null
           tabla: string
           user_id: string | null
@@ -288,6 +289,7 @@ export type Database = {
           despues?: Json | null
           detalle?: string | null
           id?: never
+          owner_id?: string | null
           registro_id?: string | null
           tabla: string
           user_id?: string | null
@@ -299,6 +301,7 @@ export type Database = {
           despues?: Json | null
           detalle?: string | null
           id?: never
+          owner_id?: string | null
           registro_id?: string | null
           tabla?: string
           user_id?: string | null
@@ -1044,7 +1047,7 @@ export type Database = {
           created_by: string | null
           expires_at: string
           id: string
-          token: string
+          token_hash: string
           used_at: string | null
         }
         Insert: {
@@ -1053,7 +1056,7 @@ export type Database = {
           created_by?: string | null
           expires_at: string
           id?: string
-          token: string
+          token_hash: string
           used_at?: string | null
         }
         Update: {
@@ -1062,7 +1065,7 @@ export type Database = {
           created_by?: string | null
           expires_at?: string
           id?: string
-          token?: string
+          token_hash?: string
           used_at?: string | null
         }
         Relationships: [
@@ -1122,6 +1125,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      puede_ver_evento_auditoria: { Args: { p_id: number }; Returns: boolean }
       correo_corporativo_valido: { Args: { p_email: string }; Returns: boolean }
       crear_acta_solicitud: { Args: { p_solicitud: string; p_payload: Json }; Returns: string }
       preparar_correo_acta: { Args: { p_acta: string; p_actor: string; p_solicitud: string; p_token: string }; Returns: Json }

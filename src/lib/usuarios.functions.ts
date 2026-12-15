@@ -5,6 +5,7 @@ import { clientIp, registrarAuditoria, rpcServidor } from "./firmas.server";
 import { checkRateLimit, validarPoliticaPassword } from "./security.server";
 import { usuarioADSchema } from "./ad-client.server";
 import { obtenerIdentidadAD } from "./ad-directory.server";
+import { limitArray } from "./input-limits";
 
 const PERMISOS_DB = [
   "equipos_editar",
@@ -25,7 +26,16 @@ const PERMISOS_EXTRA = [
 ] as const;
 
 const PERMISOS = [...PERMISOS_DB, ...PERMISOS_EXTRA] as const;
-const permisosSchema = z.array(z.enum(PERMISOS)).transform((values) => [...new Set(values)]);
+const permisosSchema = z.preprocess(
+  (value) => {
+    limitArray(value, PERMISOS.length, "Permisos");
+    return value;
+  },
+  z
+    .array(z.enum(PERMISOS))
+    .max(PERMISOS.length)
+    .transform((values) => [...new Set(values)]),
+);
 
 function verificarOperacion(result: { error: { message: string } | null }) {
   if (result.error) throw new Error(result.error.message);
@@ -613,7 +623,9 @@ export const ingresoEmpleado = createServerFn({ method: "POST" })
       emp.id,
       "Ingreso al portal con cédula y PIN",
     );
-    return { access_token: s.session.access_token, refresh_token: s.session.refresh_token };
+    const { establishBrowserSession } = await import("./browser-session.server");
+    establishBrowserSession(s.session);
+    return { ok: true };
   });
 
 export const retirarEmpleado = createServerFn({ method: "POST" })

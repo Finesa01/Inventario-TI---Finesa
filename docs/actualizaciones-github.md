@@ -118,7 +118,7 @@ fi
 RELEASE_TAG="git-$NEXT_SHA" bash "$NEXT/deploy/platform/finesa.sh" build-tools "${CA_ARGS[@]}"
 # Construcción pura: no ejecutar build/preflight/render sobre la configuración activa todavía.
 RELEASE_TAG="git-$NEXT_SHA" bash "$NEXT/deploy/platform/finesa.sh" compose build app migrate
-RELEASE_TAG="git-$NEXT_SHA" bash "$NEXT/deploy/platform/finesa.sh" compose pull db auth rest realtime storage imgproxy api-gw proxy
+RELEASE_TAG="git-$NEXT_SHA" bash "$NEXT/deploy/platform/finesa.sh" compose pull rest
 ```
 
 La configuración pública del destino se incorpora a la imagen durante esta construcción;

@@ -35,7 +35,7 @@ export const Route = createFileRoute("/_authenticated/actas/$id")({
   head: () => ({
     meta: [
       { title: "Acta — Finesa" },
-      { name: "description", content: "Detalle y firma del acta." },
+      { name: "description", content: "Detalle y aceptación del acta por correo corporativo." },
     ],
   }),
   component: DetalleActa,
@@ -153,7 +153,7 @@ function DetalleActa() {
 
   const faltaFirmaTecnico = a.estado === "pendiente" && !a.tecnico_firma_path;
   const puedeReintentar = faltaFirmaTecnico && me?.id === a.tecnico_id;
-  const puedeFirmar =
+  const puedeEnviarCorreo =
     a.estado === "pendiente" && !!a.tecnico_firma_path && me?.can("firmas_capturar");
 
   return (
@@ -186,7 +186,7 @@ function DetalleActa() {
         <div className="flex items-start gap-3 rounded-xl border border-warning/35 bg-warning/10 p-3.5 text-xs text-muted-foreground">
           <FileText className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
           <div className="space-y-0.5">
-            <p className="font-semibold text-foreground">Acta pendiente de firma</p>
+            <p className="font-semibold text-foreground">Acta pendiente de aceptación por correo</p>
             <p>
               El empleado recibirá esta acta en su correo corporativo. Al confirmar su aceptación,
               se generará el PDF definitivo y se registrará el movimiento de inventario.
@@ -195,7 +195,7 @@ function DetalleActa() {
         </div>
       )}
 
-      <CorreoActaPanel actaId={id} puedeEnviar={!!puedeFirmar} />
+      <CorreoActaPanel actaId={id} puedeEnviar={!!puedeEnviarCorreo} />
 
       <ActaResumen a={vista} />
 

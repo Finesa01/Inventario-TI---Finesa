@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
-FROM oven/bun:1.4.4 AS bun
-FROM node:24-bookworm-slim AS build
+FROM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d AS bun
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS build
 WORKDIR /app
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 COPY package.json bun.lock ./
@@ -16,17 +16,30 @@ ENV VITE_SUPABASE_URL=${VITE_SUPABASE_URL} \
 RUN bun run build && node deploy/platform/build-manifest.mjs \
     && bun build --target=node --packages=bundle deploy/platform/connectivity.ts --outfile=.output/connectivity.mjs
 
-FROM node:24-bookworm-slim AS tools
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS tools
 RUN --mount=type=secret,id=corporate_ca,target=/usr/local/share/ca-certificates/corporate.crt \
-    if [ -s /usr/local/share/ca-certificates/corporate.crt ]; then update-ca-certificates; fi; \
-    apt-get update && apt-get install -y --no-install-recommends postgresql-client ca-certificates openssl && rm -rf /var/lib/apt/lists/*
+    apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends postgresql-client ca-certificates openssl \
+    && if [ -s /usr/local/share/ca-certificates/corporate.crt ]; then update-ca-certificates; fi \
+    && rm -rf /var/lib/apt/lists/* /usr/local/lib/node_modules \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 WORKDIR /app
 COPY deploy/platform /app/deploy/platform
 COPY scripts/migration-checksum.mjs /app/scripts/migration-checksum.mjs
 COPY supabase/migrations /app/supabase/migrations
 ENTRYPOINT ["node", "/app/deploy/platform/manage.mjs"]
 
-FROM node:24-bookworm-slim AS app
+FROM nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce AS proxy
+RUN --mount=type=secret,id=corporate_ca,target=/usr/local/share/ca-certificates/corporate.crt \
+    if [ -s /usr/local/share/ca-certificates/corporate.crt ]; then update-ca-certificates; fi; \
+    apk upgrade --no-cache
+
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS app
+RUN --mount=type=secret,id=corporate_ca,target=/usr/local/share/ca-certificates/corporate.crt \
+    apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends ca-certificates \
+    && if [ -s /usr/local/share/ca-certificates/corporate.crt ]; then update-ca-certificates; fi \
+    && rm -rf /var/lib/apt/lists/* /usr/local/lib/node_modules \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 NITRO_HOST=0.0.0.0 NITRO_PORT=8080
 WORKDIR /app
 COPY --from=build --chown=node:node /app/.output ./.output

@@ -5,7 +5,16 @@ export const obtenerConfigAD = createServerFn({ method: "GET" }).handler(async (
   const { accesoADDisponible } = await import("./ad-client.server");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const policy = await supabaseAdmin.rpc("ad_admin_obligatorio");
-  return { activo: accesoADDisponible(), adminSoloAD: policy.error ? true : policy.data !== false };
+  return {
+    activo: accesoADDisponible(),
+    adminSoloAD: policy.error ? true : policy.data !== false,
+    ...(process.env.AD_ENABLED === "true" && !accesoADDisponible()
+      ? {
+          motivo:
+            "Configure el microservicio AD HTTP interno autorizado y sus claves en el servidor.",
+        }
+      : {}),
+  };
 });
 
 export const ingresoAD = createServerFn({ method: "POST" })

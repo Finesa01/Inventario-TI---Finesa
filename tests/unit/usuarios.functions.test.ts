@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   portalActivo: true,
   createClientArgs: [] as unknown[][],
   lookupAD: vi.fn(),
+  establishBrowserSession: vi.fn(),
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -19,6 +20,9 @@ vi.mock("@/lib/configuracion.server", () => ({
   leerPortalEmpleadosActivo: async () => h.portalActivo,
 }));
 vi.mock("@/lib/ad-directory.server", () => ({ obtenerIdentidadAD: h.lookupAD }));
+vi.mock("@/lib/browser-session.server", () => ({
+  establishBrowserSession: h.establishBrowserSession,
+}));
 vi.mock("@supabase/supabase-js", () => ({
   createClient: (...args: unknown[]) => {
     h.createClientArgs.push(args);
@@ -822,7 +826,11 @@ describe("usuarios.functions", () => {
       conEmpleados([{ ...empRow, pin_intentos: 2 }]);
       loginOk();
       const r = await call(usuarios.ingresoEmpleado, { cedula: "1234567", pin: "4321" });
-      expect(r).toEqual({ access_token: "at", refresh_token: "rt" });
+      expect(r).toEqual({ ok: true });
+      expect(h.establishBrowserSession).toHaveBeenCalledWith({
+        access_token: "at",
+        refresh_token: "rt",
+      });
       expect(anon.client.auth.signInWithPassword).toHaveBeenCalledWith({
         email: "1234567@empleados.finesa.local",
         password: passwordEmpleado("1234567", "4321"),
@@ -838,9 +846,9 @@ describe("usuarios.functions", () => {
     it("un bloqueo vencido no impide el ingreso", async () => {
       conEmpleados([{ ...empRow, pin_bloqueo_hasta: new Date(Date.now() - 1_000).toISOString() }]);
       loginOk();
-      expect(
-        await call(usuarios.ingresoEmpleado, { cedula: "1234567", pin: "4321" }),
-      ).toHaveProperty("access_token");
+      expect(await call(usuarios.ingresoEmpleado, { cedula: "1234567", pin: "4321" })).toEqual({
+        ok: true,
+      });
     });
 
     it("reserva un intento antes de Auth y finaliza el intento fallido", async () => {

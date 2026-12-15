@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/me";
 import { useTheme } from "@/lib/theme";
 import { limpiarActividadGlobal } from "@/lib/inactividad";
+import { toast } from "sonner";
 import {
   Search,
   LayoutDashboard,
@@ -128,21 +129,15 @@ export function CommandPalette() {
   };
 
   async function cerrarSesion() {
-    limpiarActividadGlobal();
     try {
-      await Promise.race([
-        supabase.rpc("log_evento", {
-          p_accion: "LOGOUT",
-          p_detalle: "Cierre de sesión desde paleta de comandos",
-        }),
-        new Promise((resolve) => setTimeout(resolve, 800)),
-      ]);
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
     } catch {
-      /* continuar */
+      toast.error("No se pudo cerrar la sesión. Intente nuevamente.");
+      return;
     }
     await qc.cancelQueries();
     qc.clear();
-    await supabase.auth.signOut();
     limpiarActividadGlobal();
     nav({ to: "/", replace: true });
   }

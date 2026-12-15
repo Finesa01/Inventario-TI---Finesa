@@ -81,27 +81,43 @@ describe("Contrato del microservicio AD", () => {
       configuracionAD({ ...config, AD_API_URL: "http://127.0.0.1:8081/userinfo" }).url.hostname,
     ).toBe("127.0.0.1");
   });
-  it("solo permite HTTP corporativo con autorización explícita y destino exacto", () => {
+  it.each(["http://10.238.56.132:8129/userinfo", "http://10.240.42.243:8127/userinfo"])(
+    "permite solo el destino HTTP interno aprobado con activación explícita: %s",
+    (AD_API_URL) => {
+      expect(() =>
+        configuracionAD({ ...config, AD_API_URL, DEPLOYMENT_MODE: "platform" }),
+      ).toThrow();
+      expect(() =>
+        configuracionAD({
+          ...config,
+          AD_API_URL,
+          DEPLOYMENT_MODE: "platform",
+          AD_ALLOW_HTTP_FINESA: "true",
+        }),
+      ).not.toThrow();
+    },
+  );
+  it("rechaza cualquier otro destino HTTP, incluso con la excepción activada", () => {
     const internal = { ...config, AD_API_URL: "http://10.240.42.243:8127/userinfo" };
     expect(() => configuracionAD(internal)).toThrow();
-    expect(configuracionAD({ ...internal, AD_ALLOW_HTTP_FINESA: "true" }).url.origin).toBe(
-      "http://10.240.42.243:8127",
-    );
-    const alternate = { ...internal, AD_API_URL: "http://10.238.56.132:8129/userinfo" };
-    expect(() => configuracionAD(alternate)).toThrow();
-    expect(configuracionAD({ ...alternate, AD_ALLOW_HTTP_FINESA: "true" }).url.origin).toBe(
-      "http://10.238.56.132:8129",
-    );
     for (const url of [
+      "http://127.0.0.1:8129/userinfo",
       "http://10.240.42.244:8127/userinfo",
       "http://10.240.42.243:8128/userinfo",
       "http://10.238.56.132:8128/userinfo",
       "http://10.238.56.133:8129/userinfo",
       "http://public.test/userinfo",
       "http://10.240.42.243.evil.test:8127/userinfo",
+      "http://10.238.56.132:8129/otra-ruta",
+      "http://10.238.56.132:8129/userinfo?redirect=evil",
     ]) {
       expect(() =>
-        configuracionAD({ ...internal, AD_ALLOW_HTTP_FINESA: "true", AD_API_URL: url }),
+        configuracionAD({
+          ...internal,
+          DEPLOYMENT_MODE: "platform",
+          AD_ALLOW_HTTP_FINESA: "true",
+          AD_API_URL: url,
+        }),
       ).toThrow();
     }
   });

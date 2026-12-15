@@ -2,10 +2,13 @@ import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import assert from "node:assert/strict";
 const config = parseEnv(readFileSync("/config/supabase.env", "utf8"));
-if (
-  !config.COMPOSE_PROJECT_NAME.startsWith("finesa-platform-") ||
-  !config.APP_ORIGIN.startsWith("https://inventario.test:")
-)
+const isComposeFixture =
+  config.COMPOSE_PROJECT_NAME.startsWith("finesa-platform-") &&
+  config.APP_ORIGIN.startsWith("https://inventario.test:");
+const isSecurityFixture =
+  config.COMPOSE_PROJECT_NAME.startsWith("finesa-security-") &&
+  config.APP_ORIGIN === "https://inventario.audit.invalid";
+if (!isComposeFixture && !isSecurityFixture)
   throw new Error("Solo se permite la instalación sintética de pruebas.");
 const image = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==",

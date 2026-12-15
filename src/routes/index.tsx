@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, refreshBrowserIdentity } from "@/integrations/supabase/client";
 import { ingresoAD, obtenerConfigAD } from "@/lib/ad.functions";
 import { registrarActividadGlobal, limpiarActividadGlobal } from "@/lib/inactividad";
 import { Button } from "@/components/ui/button";
@@ -14,9 +14,10 @@ import { ArrowRight, Loader2 } from "lucide-react";
 export const Route = createFileRoute("/")({
   loader: async () => {
     try {
-      return { adActivo: (await obtenerConfigAD()).activo };
+      const config = await obtenerConfigAD();
+      return { adActivo: config.activo, adMensaje: config.motivo };
     } catch {
-      return { adActivo: false };
+      return { adActivo: false, adMensaje: undefined };
     }
   },
   head: () => ({
@@ -37,7 +38,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Login() {
-  const { adActivo } = Route.useLoaderData();
+  const { adActivo, adMensaje } = Route.useLoaderData();
   const nav = useNavigate();
   const qc = useQueryClient();
   const ingresarAD = useServerFn(ingresoAD);
@@ -85,8 +86,7 @@ function Login() {
         toast.error(result.error);
         return;
       }
-      const { error } = await supabase.auth.setSession(result);
-      if (error) throw error;
+      if (!(await refreshBrowserIdentity())) throw new Error("No se pudo verificar la sesión.");
       registrarActividadGlobal();
       qc.removeQueries({ queryKey: ["me"] });
       irDestino();
@@ -186,7 +186,7 @@ function Login() {
           >
             {adActivo
               ? "Para ingresar con AD abra la aplicación por HTTPS o en localhost desde el equipo servidor."
-              : "El acceso corporativo aún no está disponible. Comuníquese con TI."}
+              : adMensaje || "El acceso corporativo aún no está disponible. Comuníquese con TI."}
           </p>
         )}
       </div>

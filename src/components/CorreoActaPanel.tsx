@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Loader2, Mail } from "lucide-react";
 import { estadoCorreoActa, reenviarActa } from "@/lib/firmas.functions";
 import { errMsg, fmtFecha } from "@/lib/constantes";
 import { Button } from "./ui/button";
@@ -19,6 +20,9 @@ export function CorreoActaPanel({ actaId, puedeEnviar }: { actaId: string; puede
     refetchInterval: 15000,
   });
   const c = q.data;
+  const envioEnCurso = ["preparando", "enviando"].includes(c?.estado ?? "");
+  const consultando = q.isPending || q.isFetching;
+  const envioBloqueado = ocupado || consultando || q.isError || envioEnCurso;
   const labels: Record<string, string> = {
     preparando: "Preparando correo",
     enviando: "Enviando",
@@ -29,7 +33,7 @@ export function CorreoActaPanel({ actaId, puedeEnviar }: { actaId: string; puede
     aceptado: "Acta aceptada",
   };
   async function reenviar() {
-    if (lock.current) return;
+    if (lock.current || envioBloqueado || !puedeEnviar || c?.estado === "aceptado") return;
     lock.current = true;
     setOcupado(true);
     solicitud.current ??= crypto.randomUUID();
@@ -48,14 +52,27 @@ export function CorreoActaPanel({ actaId, puedeEnviar }: { actaId: string; puede
   }
   return (
     <section className="space-y-3 rounded-xl border border-border bg-card p-4 text-sm">
-      <h2 className="font-semibold">Aceptación por correo corporativo</h2>
+      <h2 className="flex items-center gap-2 font-semibold">
+        <Mail className="h-4 w-4" aria-hidden="true" />
+        Aceptación por correo corporativo
+      </h2>
       {q.isError ? (
         <p className="text-destructive">
           No se pudo consultar el envío.{" "}
-          <button onClick={() => q.refetch()}>Reintentar consulta</button>
+          <button
+            type="button"
+            className="underline underline-offset-2 disabled:opacity-50"
+            disabled={q.isFetching}
+            onClick={() => q.refetch()}
+          >
+            {q.isFetching ? "Consultando…" : "Reintentar consulta"}
+          </button>
         </p>
       ) : q.isPending ? (
-        <p>Consultando envío…</p>
+        <p className="flex items-center gap-2" role="status">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          Consultando envío…
+        </p>
       ) : c ? (
         <div className="space-y-1">
           <p>
@@ -65,6 +82,12 @@ export function CorreoActaPanel({ actaId, puedeEnviar }: { actaId: string; puede
           {c.enviado_at && <p>Enviado: {fmtFecha(c.enviado_at, true)}</p>}
           <p>Vencimiento: {fmtFecha(c.expires_at, true)}</p>
           {c.error && <p className="text-destructive">{c.error}</p>}
+          {c.estado === "incierto" && (
+            <p className="text-muted-foreground">
+              El correo podría haberse enviado. Verifique con el empleado si lo recibió antes de
+              reenviar.
+            </p>
+          )}
         </div>
       ) : (
         <p>El acta aún no tiene un envío registrado.</p>
@@ -73,12 +96,22 @@ export function CorreoActaPanel({ actaId, puedeEnviar }: { actaId: string; puede
         El empleado debe abrir el correo desde la red corporativa o VPN y confirmar «Aceptar y
         firmar». Cada reenvío invalida el enlace anterior.
       </p>
-      {puedeEnviar && (
-        <Button
-          disabled={ocupado || ["preparando", "enviando"].includes(c?.estado ?? "")}
-          onClick={reenviar}
-        >
-          {ocupado ? "Enviando…" : c ? "Reenviar acta por correo" : "Enviar acta por correo"}
+      {puedeEnviar && c?.estado !== "aceptado" && (
+        <Button type="button" disabled={envioBloqueado} onClick={reenviar}>
+          {ocupado || consultando || envioEnCurso ? (
+            <Loader2 className="animate-spin" aria-hidden="true" />
+          ) : (
+            <Mail aria-hidden="true" />
+          )}
+          {ocupado || c?.estado === "enviando"
+            ? "Enviando…"
+            : c?.estado === "preparando"
+              ? "Preparando correo…"
+              : c?.estado === "error"
+                ? "Reintentar envío"
+                : c
+                  ? "Reenviar acta por correo"
+                  : "Enviar acta por correo"}
         </Button>
       )}
     </section>

@@ -1,8 +1,55 @@
 # Validación de la entrega Docker
 
-Fecha: 14 de diciembre de 2026. Base funcional: fc79fc6.
+Fecha: 14 de diciembre de 2026. Revisión de seguridad posterior a a384a55.
 
-## Resultado comprobado
+## Validación del endurecimiento actual
+
+Las comprobaciones de aplicación, SQL, permisos y sesiones de esta revisión se
+documentan en [correcciones-ciberseguridad.md](correcciones-ciberseguridad.md).
+Los controles de contenedores se describen en
+[seguridad-contenedores.md](seguridad-contenedores.md).
+
+| Comprobación actual               | Resultado                                                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Configuración de producción       | Admite solo AD HTTP hacia IP/puerto/ruta aprobados con activación explícita; rechaza LDAP sin TLS; 2 pruebas aprobadas    |
+| Comprobación completa             | TypeScript y compilación correctos; 507 pruebas en 50 archivos y 38 comprobaciones de scripts aprobadas; lint sin errores |
+| Etiquetas de versión              | 20 casos de resolución de RELEASE_TAG aprobados en Linux                                                                  |
+| Nginx real con upstream sintético | TLS1.2/1.3, rechazo TLS obsoleto, HSTS, CSP nonce, cookies, CORS, redes, cabeceras falsas, descarga y límites comprobados |
+| Aplicación SSR compilada en Linux | Login 200, scripts con nonce coincidente, assets 200 y sesión anónima sin tokens                                          |
+| BFF y entrada HTTPS               | API directa Supabase 404; origen externo y red no autorizada 403                                                          |
+| Dependencia nativa                | Sharp 0.35.6 carga correctamente sobre Node 24.24.0 en Linux amd64                                                        |
+| Servicios reconstruidos           | Auth, Storage, Realtime, gateway, imgproxy, PostgreSQL, aplicación y proxy saludables en Compose aislado                  |
+| Restauración                      | Manifiesto SHA-256 verificado; recuentos y huellas idénticos con la imagen original y después de endurecer PostgreSQL     |
+| Guardas de restauración           | Rechaza una imagen diferente de la registrada y un segundo intento sobre volúmenes ocupados                               |
+| Storage restaurado                | PNG y PDF sintéticos recuperados byte por byte con Storage reconstruido                                                   |
+| Auth reconstruido                 | Creación sintética, login, refresh, logout y rechazo de refresh revocado; usuario de prueba eliminado                     |
+| Migraciones                       | Aplicadas y repetidas con checksum, sin elevar privilegios del ejecutor                                                   |
+| PostgreSQL 17.6 → 17.12           | Misma versión mayor; registros idénticos, Vault descifrado y funciones de extensiones verificadas                         |
+| Imagen de aplicación actualizada  | Reconstruida con AD HTTP interno; escaneo y gate de las diez imágenes sin hallazgos altos o críticos corregibles          |
+
+La prueba de SSR se ejecutó en un proyecto Docker aislado con DNS de prueba
+`inventario.audit.invalid`, certificado sintético y secretos aleatorios. No
+utilizó usuarios corporativos reales ni envió mensajes. También se comprobó que
+el arranque rechaza una imagen compilada con una clave pública diferente de la
+configuración del entorno; al reconstruir con los valores correctos, la salud y
+el smoke completo aprobaron.
+
+Se detuvieron los servicios sintéticos antes del respaldo físico de los tres
+volúmenes. La restauración se realizó en otro proyecto Compose, con puertos,
+redes y volúmenes propios. No se modificaron los contenedores ni los datos de la
+instalación original. Los resultados y SBOM por imagen se conservan como
+evidencia saneada; un resultado del gate automático no autoriza por sí solo la
+habilitación de producción.
+
+Al cerrar la verificación se retiraron los tres proyectos Compose sintéticos,
+sus redes y volúmenes. La instalación local original continuó saludable. Se
+conservaron los respaldos sintéticos privados, los informes saneados y las
+imágenes candidatas para revisión; no hubo commit, push ni despliegue real.
+
+## Antecedentes: ensayo Docker de la base funcional fc79fc6
+
+Los resultados de esta sección corresponden al ensayo previo al endurecimiento,
+no sustituyen las verificaciones actuales ni la aceptación del SHA candidato.
 
 | Comprobación                       | Resultado                                                                                   |
 | ---------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -35,7 +82,7 @@ vacíos antes de restaurar.
 El flujo Linux se incluye en deploy/platform/test-compose.sh y en GitHub Actions.
 Las operaciones Docker anteriores se ejecutaron localmente desde Windows con contenedores
 Linux; los scripts Bash también se revisaron con bash -n. La ejecución del nuevo job
-de GitHub Actions queda pendiente de subir estos cambios al repositorio.
+de GitHub Actions debe comprobarse para el SHA candidato en el repositorio oficial.
 
 ## Preparación de actualizaciones por GitHub
 
@@ -47,12 +94,13 @@ La prueba Linux `deploy/platform/test-release-tag.sh` aprobó 20 casos con Docke
 simulado: precedencia entorno/archivo, bootstrap, comillas y CRLF, rechazo de valores
 inválidos/duplicados e intentos de ejecutar comandos mediante el archivo privado.
 También se validó la sintaxis YAML del workflow y su resultado agregado.
-No se ejecutó un despliegue de producción mediante GitHub. El repositorio estaba
-vacío y la comprobación de escritura fue rechazada para Roddy0823 (HTTP 403).
+No se ejecutó un despliegue de producción mediante GitHub. El acceso de escritura al
+repositorio oficial fue concedido y se confirmó la publicación posterior de a384a55.
+Publicar un commit no activa automáticamente el servidor de Plataforma.
 
 ## Validación que debe realizar Plataforma
 
-Actualización de la política de red (14 de diciembre de 2026): `bun run check`
+Antecedente de la actualización de la política de red: `bun run check`
 aprobó 441 pruebas de aplicación y 22 de herramientas, typecheck, lint (17 avisos
 existentes, sin errores) y compilación. Dentro de ese conjunto hay 88 pruebas de
 redes y proxy: seis CIDR, límites, IPv4 mapped, IP desconocida, cabeceras falsas y

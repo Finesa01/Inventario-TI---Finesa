@@ -38,14 +38,10 @@ resources:
                   - name: supabase_host
                     domains:
                       - '*'
-                    cors:
-                      allow_origin_string_match:
-                        - safe_regex:
-                            regex: ".*"
-                      allow_methods: "GET,POST,PUT,PATCH,DELETE,OPTIONS,HEAD,CONNECT,TRACE"
-                      allow_headers: "*"
-                      expose_headers: "*"
-                      max_age: "3600"
+                    # Browser traffic uses the BFF. This private gateway does not
+                    # grant cross-origin access or forward personal signing URLs.
+                    request_headers_to_remove:
+                      - referer
                     request_headers_to_add:
                       - header:
                           key: X-Forwarded-Host

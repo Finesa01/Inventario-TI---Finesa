@@ -115,12 +115,12 @@ describe("RLS y Portal: Restricciones del Rol Empleado", () => {
   it("RLS y permisos: ningún usuario autenticado tiene acceso directo a tokens_firma", async () => {
     // Insertamos un token como service_role
     await db.query(
-      `insert into public.tokens_firma (acta_id, token, expires_at)
-       select id, 'token-secreto-xyz', now() + interval '1 day' from public.actas limit 1`,
+      `insert into public.tokens_firma (acta_id, token_hash, expires_at)
+       select id, repeat('a',64), now() + interval '1 day' from public.actas limit 1`,
     );
 
     await withUser(db, EMPLEADO_USER_1, async () => {
-      await expect(db.query("select token from public.tokens_firma")).rejects.toThrow(
+      await expect(db.query("select token_hash from public.tokens_firma")).rejects.toThrow(
         /permission denied/,
       );
     });

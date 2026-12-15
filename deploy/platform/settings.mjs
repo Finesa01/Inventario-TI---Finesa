@@ -23,6 +23,34 @@ export function loadAppSecrets(file, env = process.env) {
     env[key] = values[key];
   }
 }
+export function validateProductionTransports(env) {
+  let ad;
+  let ldap;
+  try {
+    ad = new URL(env.AD_API_URL);
+    ldap = new URL(env.AD_LDAP_URL);
+  } catch {
+    throw new Error("Configure las URL del microservicio AD y de LDAPS antes de producción.");
+  }
+  const httpInternoPermitido =
+    env.AD_ALLOW_HTTP_FINESA === "true" &&
+    ["http://10.238.56.132:8129/userinfo", "http://10.240.42.243:8127/userinfo"].includes(ad.href);
+  if (
+    !(ad.protocol === "https:" || httpInternoPermitido) ||
+    ad.username ||
+    ad.password ||
+    ad.search ||
+    ad.hash ||
+    !ad.pathname.endsWith("/userinfo")
+  )
+    throw new Error(
+      "AD HTTP solo se permite hacia el microservicio interno aprobado, con AD_ALLOW_HTTP_FINESA=true; no agregue credenciales ni parámetros a la URL.",
+    );
+  if (ldap.protocol !== "ldaps:" || ldap.username || ldap.password)
+    throw new Error(
+      "La consulta del directorio requiere LDAPS y credenciales en archivos privados.",
+    );
+}
 export function validateBuild(build, env = process.env) {
   const url = new URL(env.APP_ORIGIN || "");
   if (

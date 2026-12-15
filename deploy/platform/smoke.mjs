@@ -42,6 +42,10 @@ if (process.argv.includes("--expect-denied")) {
     "/firmar/no-token",
     "/assets/app.js",
     "/realtime/v1/websocket",
+    "/api/session",
+    "/api/backend/rest/v1/actas?select=id&limit=0",
+    "/api/backend/storage/v1/object/facturas/test",
+    "/api/events",
   ]) {
     const response = await request(path, {
       "x-forwarded-for": "172.29.248.10",
@@ -51,16 +55,17 @@ if (process.argv.includes("--expect-denied")) {
   }
   console.log("PASS: redes no autorizadas y cabeceras falsificadas rechazadas.");
 } else {
-  for (const path of [
-    "/",
-    "/health/live",
-    "/health/ready",
-    "/auth/v1/health",
-    "/storage/v1/status",
-  ]) {
+  const healthPaths = process.argv.includes("--app-only")
+    ? ["/", "/health/live"]
+    : ["/", "/health/live", "/health/ready"];
+  for (const path of healthPaths) {
     const response = await request(path, { apikey: config.ANON_KEY });
     assert.equal(response.status, 200, path);
     assert.ok(response.headers["strict-transport-security"], path);
+    assert.equal(response.headers["x-content-type-options"], "nosniff", path);
+    assert.equal(response.headers["referrer-policy"], "no-referrer", path);
+    assert.equal(response.headers["x-frame-options"], "DENY", path);
+    assert.match(response.headers["content-security-policy"], /frame-ancestors 'none'/, path);
   }
   for (const path of [
     "/pg/",
@@ -69,9 +74,43 @@ if (process.argv.includes("--expect-denied")) {
     "/auth/v1/%61dmin/users",
     "/realtime/v1/api/tenants",
     "/functions/v1/test",
+    "/auth/v1/health",
+    "/storage/v1/status",
+    "/rest/v1/actas?select=id&limit=0",
+    "/realtime/v1/websocket",
   ]) {
     assert.equal((await request(path)).status, 404, path);
   }
-  assert.equal((await request("/rest/v1/actas?select=id&limit=0")).status, 401);
-  console.log("PASS: aplicación, HTTPS, APIs cliente y bloqueo de administración.");
+  assert.equal((await request("/api/backend/rest/v1/actas?select=id&limit=0")).status, 401);
+  assert.equal((await request("/", { origin: "https://otra-aplicacion.invalid" })).status, 403);
+  const sameOrigin = await request("/", { origin: origin.origin });
+  assert.equal(sameOrigin.headers["access-control-allow-origin"], origin.origin);
+  assert.equal(sameOrigin.headers["access-control-allow-credentials"], "true");
+  const nonce = sameOrigin.headers["content-security-policy"].match(/'nonce-([^']+)'/)?.[1];
+  assert.ok(nonce, "SSR debe publicar una CSP con nonce");
+  const scripts = [...sameOrigin.body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  assert.ok(scripts.length, "HTML SSR contiene scripts de hidratación");
+  for (const [, attributes, content] of scripts) {
+    const src = attributes.match(/\bsrc=["']([^"']+)["']/i)?.[1];
+    if (content.trim() && !/\btype=["']application\/(?:ld\+)?json["']/i.test(attributes)) {
+      assert.equal(
+        attributes.match(/\bnonce=["']([^"']+)["']/i)?.[1],
+        nonce,
+        "nonce de script inline",
+      );
+    }
+    if (src) {
+      const url = new URL(src, origin);
+      assert.equal(url.origin, origin.origin, "script del mismo origen");
+      assert.equal((await request(url.pathname + url.search)).status, 200, src);
+    }
+  }
+  const session = await request("/api/session");
+  assert.equal(session.status, 200, "sesión anónima");
+  assert.equal(JSON.parse(session.body).user, null, "no se publica una sesión sin credenciales");
+  assert.equal(
+    (await request("/api/session", { origin: "https://otra-aplicacion.invalid" })).status,
+    403,
+  );
+  console.log("PASS: aplicación, HTTPS, cabeceras, CORS explícito y bloqueo de Supabase directo.");
 }

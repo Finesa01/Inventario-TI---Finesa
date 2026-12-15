@@ -5,6 +5,7 @@ import { actaDTO, clientIp, ejecutarFirma, type ActaCompleta } from "./firmas.se
 import { checkRateLimit } from "./security.server";
 import { enviarActaServidor, consultarAceptacion } from "./acta-correo.server";
 import { copiarFirmaTecnico } from "./firma-tecnico.server";
+import { limitArray } from "./input-limits";
 
 const tokenSchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) });
 const envioSchema = z.object({ actaId: z.string().uuid(), solicitudId: z.string().uuid() });
@@ -40,9 +41,14 @@ const payloadSchema = z.discriminatedUnion("modo", [
 
 export const crearYEnviarActa = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
-    z.object({ solicitudId: z.string().uuid(), payload: payloadSchema }).parse(d),
-  )
+  .inputValidator((d: unknown) => {
+    if (d && typeof d === "object" && "payload" in d) {
+      const payload = d.payload;
+      if (payload && typeof payload === "object" && "items" in payload)
+        limitArray(payload.items, 1000, "Equipos del acta");
+    }
+    return z.object({ solicitudId: z.string().uuid(), payload: payloadSchema }).parse(d);
+  })
   .handler(async ({ data, context }) => {
     const result = await context.supabase.rpc("crear_acta_solicitud", {
       p_solicitud: data.solicitudId,
@@ -191,10 +197,12 @@ export const urlArchivo = createServerFn({ method: "POST" })
       .eq("id", data.actaId)
       .maybeSingle();
     if (!acta?.pdf_path) throw new Error("El acta no tiene PDF disponible.");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: s, error } = await supabaseAdmin.storage
+    // Storage vuelve a autorizar la descarga: leer metadatos para reportes no
+    // concede acceso al documento original ni permite firmar una URL con admin.
+    const { data: s, error } = await context.supabase.storage
       .from("actas")
       .createSignedUrl(acta.pdf_path, 300);
     if (error) throw new Error(error.message);
-    return { url: s.signedUrl };
+    const { browserStorageUrl } = await import("./browser-backend.server");
+    return { url: browserStorageUrl(s.signedUrl) };
   });

@@ -29,14 +29,14 @@ no ofrece alta disponibilidad. El microservicio AD y el directorio son dependenc
 
 La aplicación, los enlaces de firma, los archivos y las API cliente solo admiten estas redes:
 
-| Red | CIDR autorizado |
-| --- | --- |
-| Artemis | 172.18.150.0/23 |
+| Red        | CIDR autorizado |
+| ---------- | --------------- |
+| Artemis    | 172.18.150.0/23 |
 | Artemis II | 172.18.126.0/23 |
-| VPN / VPS | 10.10.70.0/24 |
-| VPN / VPS | 10.10.40.0/24 |
-| VPN / VPS | 10.10.60.0/24 |
-| VPN / VPS | 10.10.50.0/24 |
+| VPN / VPS  | 10.10.70.0/24   |
+| VPN / VPS  | 10.10.40.0/24   |
+| VPN / VPS  | 10.10.60.0/24   |
+| VPN / VPS  | 10.10.50.0/24   |
 
 `init` e `import-config` aplican la lista de `deploy/platform/corporate-networks.json`.
 Al importar se conservan datos y claves, pero no se hereda una lista de redes antigua.
@@ -66,17 +66,32 @@ como proxy. No añadir todo el rango Docker a INTERNAL_NETWORK_CIDRS.
 
 ## Componentes y configuración
 
-La entrada HTTPS sirve la aplicación y enruta /auth/v1/, /rest/v1/, /storage/v1/ y
-/realtime/v1/ al gateway interno. Los extremos administrativos se bloquean en Nginx.
+La entrada HTTPS sirve la aplicación y sus rutas /api/session, /api/backend/ y
+/api/events. El navegador utiliza una sesión en cookie HttpOnly; el servidor actúa
+como intermediario autenticado ante Supabase. Las rutas directas /auth/v1/,
+/rest/v1/, /storage/v1/ y /realtime/v1/ se bloquean en Nginx.
 PostgreSQL, Auth, REST, Storage, Realtime e imgproxy carecen de puertos publicados.
-Studio y Meta solo se inician con el perfil maintenance, accesible por loopback.
+Studio y Meta están excluidos de la entrega de producción, incluido el perfil de
+mantenimiento, hasta disponer de versiones revisadas y una validación específica.
 La aplicación no monta el socket Docker.
 
-Los servicios Supabase mantienen las imágenes de la instalación actual; sus configuraciones
+Los servicios usan versiones oficiales de Supabase y una capa de parches del sistema
+operativo, construida con `deploy/platform/services.Dockerfile`. Auth y Storage
+tienen Dockerfiles específicos para sus dependencias corregidas. PostgreSQL pasa
+de 17.6.1.136 a la imagen oficial 17.12.0.006: es una actualización menor, sin
+cambiar la versión mayor 17 ni la arquitectura. La capa de parches verifica que
+no cambie ningún archivo del almacén Nix de esa imagen, incluidos motor y
+extensiones. La restauración inicial sigue exigiendo la imagen original exacta.
+Sus configuraciones
 se incluyen bajo deploy/platform/vendor con licencia y revisión de origen. No se necesita
 descargar otro repositorio para arrancar. Las imágenes base y dependencias se descargan durante
 la construcción; para un servidor sin Internet, Plataforma debe trasladarlas por su registro
 privado o mediante docker save/load, conservando la identidad de PostgreSQL.
+La entrega construye imágenes propias de aplicación, herramientas, proxy y servicios;
+`RELEASE_TAG` identifica el conjunto. Las imágenes finales de aplicación y herramientas
+no incluyen npm, npx ni Corepack. Para actualizar parches de una misma versión, utilizar
+una etiqueta candidata nueva y reconstruir sin caché; conservar siempre los IDs de la
+entrega aceptada. El resultado del escáner y las excepciones deben revisarse antes de habilitarla.
 
 FINESA_CONFIG_DIR debe ser una carpeta absoluta fuera del repositorio, por ejemplo
 /etc/finesa-inventario. Contiene:
@@ -98,8 +113,47 @@ Nunca regenerar JWT_SECRET, SERVICE_ROLE_KEY ni claves de cifrado sobre datos ex
 La consulta LDAPS exige TLS validado, CA corporativa y nombre del controlador coincidente
 con su certificado. Busca un usuario exacto, rechaza ambigüedad/cuentas deshabilitadas y
 no concede roles automáticamente. La cuenta técnica no se emplea para el login.
-Las excepciones HTTP AD existentes siguen limitadas a los dos orígenes corporativos
-autorizados en el código; no habilitan HTTP para el navegador.
+Plataforma confirmó que el microservicio de autenticación AD solo admite HTTP.
+Configurar en `app.env` `AD_API_URL=http://10.238.56.132:8129/userinfo` (o el
+endpoint alterno ya autorizado `http://10.240.42.243:8127/userinfo`) y
+`AD_ALLOW_HTTP_FINESA=true`. `preflight` y la aplicación rechazan otros destinos,
+puertos, rutas y nombres DNS para HTTP, y tampoco siguen redirecciones. El firewall
+del servidor debe permitir salida hacia ese destino exacto únicamente por su
+puerto; el microservicio no debe quedar accesible desde Internet. La respuesta
+HTTP de AD no tiene autenticidad criptográfica: AES cifra los campos enviados,
+pero no protege la respuesta contra un intermediario de red. Plataforma debe
+aceptar y vigilar este riesgo o incorporar TLS al microservicio. El acceso del
+navegador a la aplicación continúa mediante HTTPS; la consulta de usuarios al
+directorio sigue usando LDAPS con CA validada.
+
+### Cabeceras, sesión y límites
+
+Nginx permite únicamente TLS 1.2 y TLS 1.3 y desactiva tickets TLS y datos tempranos.
+Envía HSTS de un año, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`
+y `X-Frame-Options: DENY`, incluso en respuestas de error. HSTS incluye
+`includeSubDomains`; Plataforma debe confirmar que todos los subdominios bajo
+el nombre elegido admiten HTTPS. No se activa la precarga pública.
+
+La aplicación genera un nonce distinto por respuesta HTML para sus scripts y una
+CSP con `frame-ancestors 'none'`. El proxy conserva esa CSP; para errores o recursos
+sin política del servidor aplica una política restrictiva. Los objetos Storage se
+entregan con `Content-Disposition: attachment` y `CSP: sandbox; default-src 'none'`,
+incluidos archivos históricos. Una extensión permitida en el navegador no reemplaza
+la validación de contenido del servidor.
+
+Las cookies de sesión de producción son `Secure`, `HttpOnly` y `SameSite=Strict`,
+sin `Domain` y limitadas a la aplicación. El proxy refuerza estas banderas. La política
+CORS admite exactamente `APP_ORIGIN`, nunca `*`, `null`, subdominios ni el origen
+aportado por cabeceras reenviadas. Rechaza un `Origin` ajeno antes de llegar a la
+aplicación; las peticiones sin Origin siguen requiriendo red permitida y autorización.
+La protección CSRF del servidor es independiente de CORS.
+
+El límite del proxy es 4 MiB para la aplicación, 1 MiB para REST, 11 MiB para cargas
+Storage y 16 KiB para sesión. Storage limita además cada archivo a 10 MiB. Hay límites
+de conexiones, frecuencia por IP y tiempos de lectura; `429` indica que debe esperarse
+antes de reintentar. Todas las unidades Compose tienen límites de CPU, memoria y
+procesos; el heap Node de aplicación se limita a 768 MiB dentro de su contenedor de
+1 GiB. Ajustar capacidades tras medir carga, conservando límites finitos.
 
 ## Preparar una instalación nueva
 
@@ -188,6 +242,8 @@ bash deploy/platform/finesa.sh import-config /srv/respaldos/finesa-corte --origi
 ```bash
 bash deploy/platform/finesa.sh preflight
 bash deploy/platform/finesa.sh build
+# Fijar en supabase.env POSTGRES_IMAGE al postgresImageId del manifest.json.
+# La imagen exacta debe estar disponible mediante docker load antes de continuar.
 bash deploy/platform/finesa.sh restore /srv/respaldos/finesa-corte
 ```
 
@@ -208,6 +264,19 @@ diff /srv/respaldos/finesa-corte/records.json /srv/verificacion-finesa/records.j
 
 La comparación debe ser idéntica antes de iniciar servicios que puedan actualizar datos.
 Verificar también que las firmas y PDF del volumen restaurado correspondan a las actas.
+Después de comprobar integridad, detener PostgreSQL y conservar ese respaldo. Vaciar
+`POSTGRES_IMAGE` en supabase.env para seleccionar `finesa-postgres:$RELEASE_TAG`, la capa
+17.12 endurecida construida para esta entrega. Iniciar solamente db, comprobar salud,
+la versión `SELECT version()`, las extensiones instaladas y repetir la comparación
+del inventario. Validar el descifrado de información Vault y documentos si se usan.
+No ejecutar `ALTER EXTENSION` ni escrituras de negocio durante esta fase. Si hay
+una diferencia o falla la compatibilidad, detener y restaurar el respaldo en
+volúmenes nuevos con su imagen original; no improvisar una bajada de versión sobre
+datos que ya recibieron escrituras. `up` rechaza la imagen de restauración y la
+capa de seguridad anterior basada en 17.6;
+la comprobación de restauración sigue exigiendo el **ID exacto** del manifiesto y no
+se admite una excepción para imágenes "parecidas".
+
 Luego ejecutar up y las pruebas funcionales. La migración no reenvía correos ni altera
 los PDF históricos. Los enlaces anteriores que apuntan al equipo local se reemplazan
 mediante reenvío explícito desde el detalle del acta cuando sea necesario.
@@ -244,12 +313,12 @@ Comandos de operación:
 bash deploy/platform/finesa.sh logs app
 bash deploy/platform/finesa.sh status
 bash deploy/platform/finesa.sh stop
-bash deploy/platform/finesa.sh maintenance
+bash deploy/platform/finesa.sh compose exec db psql -U postgres -d postgres
 ```
 
-maintenance publica Studio únicamente en 127.0.0.1:18000, con las credenciales privadas
-del dashboard. Utilizar túnel SSH autorizado y detener maintenance, studio y meta al terminar.
-No publicar ese puerto en la LAN. Monitorear espacio de volúmenes, respaldos, estado de
+El comando antiguo `maintenance` informa que Studio y Meta no están habilitados;
+no publica puertos ni arranca herramientas adicionales. El diagnóstico se realiza
+desde el servidor autorizado mediante logs y psql. Monitorear espacio de volúmenes, respaldos, estado de
 contenedores, /health/ready desde una red permitida, expiración TLS y fallos de AD/correo.
 Los logs se rotan y Nginx no registra URLs ni tokens. /health/live comprueba el proceso;
 /health/ready comprueba Auth, REST y Storage, sin revelar claves ni datos.

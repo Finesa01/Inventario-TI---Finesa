@@ -11,14 +11,17 @@ API_GATEWAY_IP=172.29.248.3
 APP_IP=172.29.248.4
 HTTPS_PORT=443
 BIND_IP=0.0.0.0
+# Vacío en producción: finesa-postgres:$RELEASE_TAG (PostgreSQL 17.12 endurecido).
+# Durante restauración: ID exacto postgresImageId de manifest.json, cargado con docker load.
+POSTGRES_IMAGE=
 
 # Completar en app.env (solo servidor; preservar las claves Supabase importadas).
 AD_ENABLED=true
-AD_API_URL=https://MICROSERVICIO/userinfo
+AD_API_URL=http://10.238.56.132:8129/userinfo
 AD_CIPHER=AES/CBC/PKCS5Padding
 AD_AES_KEY=SECRETO_EXISTENTE
 AD_AES_IV=SECRETO_EXISTENTE
-AD_ALLOW_HTTP_FINESA=false
+AD_ALLOW_HTTP_FINESA=true
 AD_LDAP_URL=ldaps://CONTROLADOR.Finesa.local:636
 AD_LDAP_BASE_DN=DC=Finesa,DC=local
 AD_LDAP_BIND_DN=CUENTA_TECNICA_DE_LECTURA

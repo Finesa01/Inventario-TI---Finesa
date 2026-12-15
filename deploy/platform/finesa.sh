@@ -6,6 +6,8 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 CONFIG="${FINESA_CONFIG_DIR:?Defina FINESA_CONFIG_DIR fuera del repositorio}"
 [[ "$CONFIG" = /* ]] || { echo "FINESA_CONFIG_DIR debe ser absoluto." >&2; exit 1; }
 export FINESA_CONFIG_DIR="$CONFIG"
+# Limit concurrent image work on the initial 4 CPU / 8 GiB deployment host.
+export COMPOSE_PARALLEL_LIMIT="${COMPOSE_PARALLEL_LIMIT:-2}"
 # Do not source the private env file: its values are data, never shell commands.
 # An explicit environment override lets a candidate release build without changing
 # the configuration or image used by the currently running installation.
@@ -55,6 +57,21 @@ compose() {
 }
 manage() { docker run --rm -v "$CONFIG:/config" "$TOOLS" "$@"; }
 db_id() { compose ps -aq db; }
+postgres_image() { compose config --images db; }
+verify_postgres_security_layer() {
+  local image marker
+  image="$(postgres_image)"
+  marker="$(docker image inspect --format '{{index .Config.Labels "org.finesa.postgres.security-layer"}}' "$image")"
+  [[ "$marker" == 2 ]] || {
+    echo "PostgreSQL requiere la imagen 17.12 endurecida de esta entrega. Valide el respaldo original y la actualización menor antes de habilitar usuarios." >&2; return 1;
+  }
+}
+build_postgres() {
+  local extra=()
+  if [[ -n "${CORPORATE_CA_FILE:-}" ]]; then extra=(--secret "id=corporate_ca,src=$CORPORATE_CA_FILE"); fi
+  for option in "$@"; do [[ "$option" != --no-cache ]] || extra+=(--no-cache); done
+  docker build --pull --target postgres -t "finesa-postgres:$RELEASE_TAG" -f "$ROOT/deploy/platform/services.Dockerfile" "${extra[@]}" "$ROOT"
+}
 volume() {
   local service="$1" destination="$2" id
   id="$(compose ps -aq "$service")"
@@ -62,7 +79,7 @@ volume() {
 }
 case "$action" in
   build-tools)
-    docker build --target tools -t "$TOOLS" -f "$ROOT/Dockerfile" "$@" "$ROOT" ;;
+    docker build --pull --target tools -t "$TOOLS" -f "$ROOT/Dockerfile" "$@" "$ROOT" ;;
   init)
     mkdir -p "$CONFIG"
     manage init "$@" ;;
@@ -75,9 +92,11 @@ case "$action" in
   render|preflight) manage "$action" "$@" ;;
   build)
     manage render
-    compose build "$@" ;;
+    build_postgres "$@"
+    compose build --pull "$@" ;;
   up)
     manage preflight
+    verify_postgres_security_layer
     # Recreate the one-shot job on each release; it never reapplies matching migrations.
     compose up -d --wait --wait-timeout 300 db auth rest realtime storage imgproxy api-gw
     compose run --rm --no-deps migrate migrate
@@ -85,7 +104,9 @@ case "$action" in
   status) compose ps ;;
   stop) compose stop ;;
   logs) compose logs --tail 100 "$@" ;;
-  maintenance) compose --profile maintenance up -d maintenance ;;
+  maintenance)
+    echo "Studio y Meta están excluidos de la entrega por seguridad. Use logs y psql desde el servidor; su reintroducción exige versiones y pruebas aprobadas." >&2
+    exit 1 ;;
   inventory)
     BACKUP="${1:?Indique carpeta absoluta}"
     [[ "$BACKUP" = /* ]] || exit 1
@@ -116,8 +137,11 @@ case "$action" in
     # Creating a db container first would prepopulate db-config from the image.
     # Reserve empty labelled volumes BEFORE any container is created.
     project="$(project_name)"
-    if ! docker image inspect supabase/postgres:17.6.1.136 >/dev/null 2>&1; then compose pull db; fi
-    image="$(docker image inspect --format '{{.Id}}' supabase/postgres:17.6.1.136)"
+    source_image="$(postgres_image)"
+    if ! docker image inspect "$source_image" >/dev/null 2>&1; then
+      echo "Falta la imagen PostgreSQL exacta del respaldo. Trasládela con docker save/load y configure POSTGRES_IMAGE antes de restaurar." >&2; exit 1;
+    fi
+    image="$(docker image inspect --format '{{.Id}}' "$source_image")"
     for role in db-data db-config storage-data; do
       docker volume create --label "com.docker.compose.project=$project" --label "com.docker.compose.volume=$role" "${project}_$role" >/dev/null
     done

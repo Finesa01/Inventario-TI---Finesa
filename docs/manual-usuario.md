@@ -6,7 +6,7 @@
 
 Con la instalación encendida, abrir `http://localhost:8080` en el equipo servidor. La pantalla de ingreso muestra únicamente **Cuenta corporativa AD**. Cada persona necesita una cuenta existente y autorizada en el inventario, vinculada por TI con su usuario de red.
 
-Ingresar con el usuario de red (sin `FINESA\` ni `@dominio`) y la contraseña corporativa. Se conservan los permisos de la cuenta vinculada. El mensaje de acceso corporativo no disponible indica que falta la configuración del servicio. AD requiere HTTPS o abrir la aplicación en localhost en el equipo servidor; el formulario no transmite contraseñas corporativas desde una dirección LAN por HTTP.
+Ingresar con el usuario de red (sin `FINESA\` ni `@dominio`) y la contraseña corporativa. Se conservan los permisos de la cuenta vinculada. El mensaje de acceso corporativo no disponible indica que falta la configuración del servicio. El formulario requiere abrir la aplicación por HTTPS o en localhost desde el equipo servidor; no transmite contraseñas corporativas desde una dirección LAN por HTTP. La conexión interna entre el servidor y el microservicio AD utiliza HTTP según lo confirmado por Plataforma.
 
 La política **administrador exclusivamente por AD** bloquea el acceso administrativo mediante contraseña local. En **Usuarios y permisos → Nuevo auxiliar**, registre nombre, correo corporativo y usuario de red, y seleccione sus permisos. El alta vincula automáticamente ese usuario AD y exige una sesión corporativa; no crea ni copia una contraseña local. El microservicio verifica la identidad y la contraseña al ingresar, no durante el alta: debe indicar un usuario ya existente en AD. Para cambiar lo que puede hacer, edite sus permisos; para retirar su acceso, suspenda la cuenta. Las cuentas antiguas sin vínculo y los empleados requieren revisión de TI.
 
@@ -95,7 +95,7 @@ Registre la firma técnica en Ajustes y un correo **@finesa.com.co** en la ficha
 
 El empleado abre **Revisar y aceptar acta** desde la red corporativa o VPN, revisa el documento, marca su conformidad y pulsa **Aceptar y firmar**. No dibuja una firma ni necesita PIN. Abrir el correo, visitar el enlace o responder «recibido» no registra la aceptación.
 
-El detalle muestra destinatario, vencimiento y resultado del envío. Si falla, conserve el acta y reintente desde el detalle. **Reenviar acta por correo** invalida el enlace anterior; los cambios del documento o destinatario también lo invalidan. La firma técnica se conserva como copia asociada al acta.
+En el **Repositorio de actas**, la acción **Correo** abre el estado del envío y permite enviar, reintentar o reenviar sin salir del listado. **Ver acta** abre el detalle; la descarga de PDF y la anulación se muestran según el estado y los permisos. El detalle también muestra destinatario, vencimiento y resultado del envío. Si falla, conserve la misma acta y reintente. **Reenviar acta por correo** invalida el enlace anterior; los cambios del documento o destinatario también lo invalidan. La firma técnica se conserva como copia asociada al acta.
 
 La aceptación genera un PDF definitivo con la constancia y hash SHA-256. Consulte el estado antes de repetir una operación cuya respuesta se perdió. Las actas históricas firmadas permanecen disponibles. Consulte [configuración y recuperación del envío](aceptacion-por-correo.md).
 

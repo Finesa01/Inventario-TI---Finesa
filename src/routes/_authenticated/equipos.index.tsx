@@ -1,4 +1,5 @@
 import { AvisoActualizacion, ErrorConsulta } from "@/components/ErrorConsulta";
+import { validarArchivoAdjunto } from "@/lib/adjuntos";
 import { hasBlockingQueryError } from "@/lib/query-errors";
 import { fetchAll, fetchByIds } from "@/lib/fetchAll";
 import { hoyColombia } from "@/lib/fechas";
@@ -997,8 +998,7 @@ function NuevoEquipo() {
     let guardado = false;
     try {
       if (factura) {
-        if (factura.size > 10 * 1024 * 1024) throw new Error("La factura supera 10 MB");
-        const ext = factura.name.split(".").pop()?.toLowerCase() ?? "pdf";
+        const ext = validarArchivoAdjunto(factura);
         factura_path = `${crypto.randomUUID()}.${ext}`;
         const { error } = await supabase.storage
           .from("facturas")
@@ -1162,7 +1162,7 @@ function NuevoEquipo() {
             <Input
               aria-label="Factura (PDF o imagen)"
               type="file"
-              accept="application/pdf,image/*"
+              accept="application/pdf,image/png,image/jpeg"
               onChange={(e) => setFactura(e.target.files?.[0] ?? null)}
             />
           </div>
