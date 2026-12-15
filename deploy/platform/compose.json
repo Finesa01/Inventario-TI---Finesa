@@ -504,11 +504,26 @@
         "AD_DIRECTORY_PROVIDER": "ldaps",
         "AD_LDAP_CA_FILE": "/run/config/ad-ca.pem",
         "NODE_EXTRA_CA_CERTS": "/run/config/ad-ca.pem",
-        "NODE_OPTIONS": "--max-old-space-size=768"
+        "NODE_OPTIONS": "--max-old-space-size=768",
+        "OTEL_SDK_DISABLED": "${OTEL_SDK_DISABLED:-true}",
+        "OTEL_EXPORTER_OTLP_ENDPOINT": "${OTEL_EXPORTER_OTLP_ENDPOINT:-}",
+        "OTEL_EXPORTER_OTLP_PROTOCOL": "${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}",
+        "OTEL_TRACES_EXPORTER": "${OTEL_TRACES_EXPORTER:-otlp}",
+        "OTEL_METRICS_EXPORTER": "${OTEL_METRICS_EXPORTER:-otlp}",
+        "OTEL_LOGS_EXPORTER": "${OTEL_LOGS_EXPORTER:-otlp}",
+        "OTEL_DB_METRICS_ENABLED": "${OTEL_DB_METRICS_ENABLED:-false}",
+        "OTEL_DB_QUERIES_ENABLED": "${OTEL_DB_QUERIES_ENABLED:-false}",
+        "OTEL_EXPORTER_OTLP_TIMEOUT": "${OTEL_EXPORTER_OTLP_TIMEOUT:-1000}",
+        "OTEL_PROPAGATORS": "${OTEL_PROPAGATORS:-baggage,tracecontext}",
+        "OTEL_SERVICE_NAME": "${OTEL_SERVICE_NAME:-app-inventario}",
+        "OTEL_DEPLOYMENT_ENVIRONMENT": "${OTEL_DEPLOYMENT_ENVIRONMENT:-production}",
+        "OTEL_SERVICE_VERSION": "${RELEASE_TAG:-fc79fc6-docker}",
+        "OTEL_EXPORTER_OTLP_HEADERS_FILE": "${OTEL_EXPORTER_OTLP_HEADERS_FILE:-}"
       },
       "volumes": [
         "${FINESA_CONFIG_DIR:?}/app.env:/run/secrets/app.env:ro",
-        "${FINESA_CONFIG_DIR:?}/ad-ca.pem:/run/config/ad-ca.pem:ro"
+        "${FINESA_CONFIG_DIR:?}/ad-ca.pem:/run/config/ad-ca.pem:ro",
+        "${FINESA_CONFIG_DIR:?}/telemetry:/run/config/otel-headers:ro"
       ],
       "networks": {
         "edge": {

@@ -8,6 +8,7 @@ import {
   statSync,
   createReadStream,
   chmodSync,
+  lstatSync,
 } from "node:fs";
 import { resolve, join } from "node:path";
 import { createHash, randomBytes, createHmac } from "node:crypto";
@@ -16,6 +17,7 @@ import { parseEnv } from "node:util";
 import { BlockList, isIP } from "node:net";
 import { migrationChecksums } from "../../scripts/migration-checksum.mjs";
 import { appKeys, validateProductionTransports } from "./settings.mjs";
+import { telemetryDefaults, validateTelemetryConfig } from "./telemetry-config.mjs";
 
 const here = new URL(".", import.meta.url);
 const PG_IMAGE = "supabase/postgres:17.6.1.136";
@@ -162,6 +164,7 @@ function init() {
     SERVICE_ROLE_KEY: token("service_role", secret),
     REALTIME_DB_ENC_KEY: randomBytes(8).toString("hex"),
     DASHBOARD_USERNAME: "finesa",
+    ...telemetryDefaults,
     ...old,
     COMPOSE_PROJECT_NAME: getArg("--project", "finesa-inventario"),
     APP_ORIGIN: origin,
@@ -205,6 +208,28 @@ function init() {
   privateWrite(join(configDir, "supabase.env"), serialize(env));
   privateWrite(join(configDir, "app.env"), serialize(filteredApp));
   mkdirSync(join(configDir, "tls"), { mode: 0o700 });
+  const telemetryDir = join(configDir, "telemetry");
+  mkdirSync(telemetryDir, { mode: 0o700 });
+  // Keep the optional collector credential in a private, separately mounted
+  // directory. Import only regular JSON files, never links or unrelated config.
+  if (imported && existsSync(join(imported, "telemetry"))) {
+    const source = join(imported, "telemetry");
+    if (!lstatSync(source).isDirectory() || lstatSync(source).isSymbolicLink())
+      throw new Error("El directorio de telemetría importado no es válido.");
+    for (const name of readdirSync(source)) {
+      const stat = lstatSync(join(source, name));
+      if (
+        !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\.json$/.test(name) ||
+        !stat.isFile() ||
+        stat.isSymbolicLink() ||
+        stat.size > 16384
+      )
+        throw new Error("La configuración de telemetría contiene un archivo no admitido.");
+      privateWrite(join(telemetryDir, name), readFileSync(join(source, name)));
+      execFileSync("chown", ["1000:1000", join(telemetryDir, name)]);
+    }
+  }
+  execFileSync("chown", ["1000:1000", telemetryDir]);
   writeFileSync(join(configDir, "ad-ca.pem"), "", { mode: 0o644 });
   if (imported && existsSync(join(imported, "ad-ca.pem")))
     cpSync(join(imported, "ad-ca.pem"), join(configDir, "ad-ca.pem"));
@@ -337,9 +362,17 @@ async function exportVolumes() {
         "smtp.env",
         "administrador-local.json",
       ]
-    : ["supabase.env", "app.env", "ad-ca.pem", "tls", "nginx.conf", "allowed.geo"];
+    : ["supabase.env", "app.env", "ad-ca.pem", "tls", "nginx.conf", "allowed.geo", "telemetry"];
   for (const name of files) {
     if (!existsSync(join(configDir, name))) continue;
+    if (name === "telemetry") {
+      if (
+        !lstatSync(join(configDir, name)).isDirectory() ||
+        lstatSync(join(configDir, name)).isSymbolicLink()
+      )
+        throw new Error("El directorio de telemetría no es válido.");
+      await configurationHashes(join(configDir, name));
+    }
     mkdirSync(resolve(configBackup, name, ".."), { recursive: true, mode: 0o700 });
     cpSync(join(configDir, name), join(configBackup, name), { recursive: true, dereference: true });
   }
@@ -436,6 +469,10 @@ function preflight() {
   render();
   const env = readEnv(join(configDir, "supabase.env"));
   const app = readEnv(join(configDir, "app.env"));
+  const telemetry = validateTelemetryConfig(
+    { ...env, OTEL_SERVICE_VERSION: env.RELEASE_TAG },
+    { headersRoot: join(configDir, "telemetry") },
+  );
   for (const file of ["tls/fullchain.pem", "tls/privkey.pem"])
     if (!existsSync(join(configDir, file)) || !statSync(join(configDir, file)).size)
       throw new Error("Falta el certificado: " + file);
@@ -479,6 +516,11 @@ function preflight() {
   if (!app.ACTAS_SMTP_PASSWORD) throw new Error("Falta SMTP para enviar actas.");
   if (app.SUPABASE_SERVICE_ROLE_KEY !== env.SERVICE_ROLE_KEY)
     throw new Error("Las claves Supabase no corresponden.");
+  console.log(
+    telemetry
+      ? "Telemetría configurada; este preflight no comprueba la conectividad con el colector."
+      : "Telemetría desactivada.",
+  );
   console.log(
     "Configuración completa. Falta validar conectividad y prueba funcional desde la red destino.",
   );

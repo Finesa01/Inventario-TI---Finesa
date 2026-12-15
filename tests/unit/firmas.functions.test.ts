@@ -145,6 +145,28 @@ describe("aceptación expresa por correo", () => {
       "disponible",
     );
   });
+  it.each([
+    [240_000, "enviando"],
+    [360_000, "incierto"],
+  ])(
+    "consulta el envío tras %s ms sin anticipar el fin de los reintentos",
+    async (elapsed, estado) => {
+      const sb = crearSupabaseMock({ onQuery: () => ({ data: { id: ACTA } }) });
+      h.admin = crearSupabaseMock({
+        onQuery: () => ({
+          data: {
+            id: ACTA,
+            estado: "enviando",
+            intentos: 3,
+            created_at: new Date(Date.now() - Number(elapsed)).toISOString(),
+          },
+        }),
+      }) as unknown as typeof h.admin;
+      expect(await call(estadoCorreoActa, { actaId: ACTA }, { supabase: sb.client })).toMatchObject(
+        { estado },
+      );
+    },
+  );
   it("descarga el original con Storage del usuario, sin elevar a cliente admin", async () => {
     const sb = crearSupabaseMock({
       onQuery: () => ({ data: { id: ACTA, pdf_path: `${ACTA}/original.pdf` } }),

@@ -1,5 +1,6 @@
 import { DECLARACION_ACEPTACION } from "./aceptacion";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import logoFinesa from "@/assets/finesa-logo-actas.png?inline";
 import { getRequest, getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { observedClientIp } from "./request-origin.server";
 import { validarPngBase64 } from "./security.server";
@@ -265,6 +266,9 @@ export async function generarPdf(
   pdf.setProducer("Finesa Inventario");
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  // Incrustado al compilar: también funciona en Docker, sin rutas locales ni peticiones HTTP.
+  const logo = await pdf.embedPng(logoFinesa);
+  const logoSize = logo.scaleToFit(280, 80);
   const navy = rgb(0.043, 0.145, 0.27);
   const gray = rgb(0.35, 0.4, 0.48);
   const margin = 40,
@@ -272,23 +276,23 @@ export async function generarPdf(
   let page = pdf.addPage([595, 842]);
   let y = 0;
   const header = () => {
-    page.drawRectangle({ x: 0, y: 770, width: 595, height: 72, color: navy });
-    page.drawText("FINESA", {
-      x: margin,
-      y: 808,
-      size: 20,
-      font: bold,
-      color: rgb(0.93, 0.96, 0.93),
+    page.drawRectangle({ x: 0, y: 746, width: 595, height: 96, color: navy });
+    page.drawImage(logo, {
+      // El PNG original incluye márgenes transparentes; alinear su marca visible con el texto.
+      x: 16,
+      y: 762,
+      width: logoSize.width,
+      height: logoSize.height,
     });
     const title = `ACTA DE ${dto.tipo === "cambio" ? "CAMBIO / RENOVACION" : dto.tipo === "entrega" ? (dto.es_prestamo ? "PRESTAMO TEMPORAL" : "ENTREGA") : "DEVOLUCION"} No. ${dto.numero}`;
     page.drawText(limpiar(title), {
       x: margin,
-      y: 785,
+      y: 756,
       size: 11,
       font,
       color: rgb(0.75, 0.82, 0.9),
     });
-    y = 744;
+    y = 720;
   };
   header();
   const ensure = (height: number) => {

@@ -1,7 +1,57 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import nodemailer from "nodemailer";
 import { correoCorporativoValido } from "@/lib/aceptacion";
-import { clasificarErrorCorreo, mensajeActa } from "@/lib/correo.server";
+import { clasificarErrorCorreo, mensajeActa, transporteCorreo } from "@/lib/correo.server";
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 describe("correo de actas", () => {
+  it("usa Microsoft 365 con identidad EHLO explícita y TLS obligatorio", () => {
+    vi.stubEnv("ACTAS_SMTP_PASSWORD", "test-only");
+    vi.stubEnv("ACTAS_SMTP_HOST", "");
+    vi.stubEnv("ACTAS_SMTP_NAME", "");
+    const create = vi.spyOn(nodemailer, "createTransport");
+    const transport = transporteCorreo();
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        host: "smtp.office365.com",
+        name: "finesa-inventario.local",
+        port: 587,
+        secure: false,
+        requireTLS: true,
+        tls: { minVersion: "TLSv1.2", rejectUnauthorized: true },
+        socketTimeout: 60_000,
+        logger: false,
+        debug: false,
+      }),
+    );
+    transport.close();
+  });
+  it("respeta el servidor y la identidad configurados por Plataforma", () => {
+    vi.stubEnv("ACTAS_SMTP_PASSWORD", "test-only");
+    vi.stubEnv("ACTAS_SMTP_HOST", "smtp.example.test");
+    vi.stubEnv("ACTAS_SMTP_NAME", "inventario.example.test");
+    const create = vi.spyOn(nodemailer, "createTransport");
+    const transport = transporteCorreo();
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        host: "smtp.example.test",
+        name: "inventario.example.test",
+      }),
+    );
+    transport.close();
+  });
+  it("identifica la falta de respuesta SMTP sin divulgar datos del servidor", () => {
+    const result = clasificarErrorCorreo({
+      code: "ETIMEDOUT",
+      command: "CONN",
+      message: "secreto",
+    });
+    expect(result).toMatchObject({ incierto: false, transitorio: true });
+    expect(result.mensaje).toContain("tiempo límite");
+    expect(result.mensaje).not.toContain("secreto");
+  });
   it.each(["ANA@FINESA.COM.CO", " ana.perez@finesa.com.co "])("acepta %s", (v) =>
     expect(correoCorporativoValido(v)).toBe(true),
   );

@@ -339,3 +339,7 @@ La prueba reproducible de contenedores se ejecuta con `sudo bash deploy/platform
 Solo usa datos sintéticos, proyectos nuevos y puertos de prueba; elimina sus contenedores y
 volúmenes al terminar. El respaldo sintético se conserva en una carpeta temporal privada.
 Consultar también [el informe de validación de esta entrega](validacion-docker.md).
+
+La observabilidad opcional de la aplicación se configura según
+[la guía de SigNoz](observabilidad-signoz.md). Permanece desactivada en instalaciones
+nuevas y utiliza conexiones salientes al colector; no publica servicios adicionales.

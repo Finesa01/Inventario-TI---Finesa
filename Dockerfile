@@ -14,7 +14,8 @@ ENV VITE_SUPABASE_URL=${VITE_SUPABASE_URL} \
     VITE_SUPABASE_PUBLISHABLE_KEY=${VITE_SUPABASE_PUBLISHABLE_KEY} \
     VITE_LOCAL_ONLY=true
 RUN bun run build && node deploy/platform/build-manifest.mjs \
-    && bun build --target=node --packages=bundle deploy/platform/connectivity.ts --outfile=.output/connectivity.mjs
+    && bun build --target=node --packages=bundle deploy/platform/connectivity.ts --outfile=.output/connectivity.mjs \
+    && bun build --target=node --packages=bundle deploy/platform/telemetry.mjs --outfile=.output/telemetry.mjs
 
 FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS tools
 RUN --mount=type=secret,id=corporate_ca,target=/usr/local/share/ca-certificates/corporate.crt \
@@ -43,6 +44,7 @@ RUN --mount=type=secret,id=corporate_ca,target=/usr/local/share/ca-certificates/
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 NITRO_HOST=0.0.0.0 NITRO_PORT=8080
 WORKDIR /app
 COPY --from=build --chown=node:node /app/.output ./.output
+COPY --chown=node:node deploy/platform/telemetry-check.mjs ./.output/telemetry-check.mjs
 COPY --chown=node:node deploy/platform/runtime.mjs deploy/platform/settings.mjs ./deploy/platform/
 USER node
 EXPOSE 8080

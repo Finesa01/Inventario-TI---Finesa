@@ -1125,6 +1125,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      telemetry_database_snapshot: { Args: Record<PropertyKey, never>; Returns: Json }
+      telemetry_query_snapshot: { Args: Record<PropertyKey, never>; Returns: Json }
       puede_ver_evento_auditoria: { Args: { p_id: number }; Returns: boolean }
       correo_corporativo_valido: { Args: { p_email: string }; Returns: boolean }
       crear_acta_solicitud: { Args: { p_solicitud: string; p_payload: Json }; Returns: string }

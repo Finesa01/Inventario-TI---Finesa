@@ -10,13 +10,15 @@ La aceptación genera un PDF definitivo con correo, declaración, fecha, hora, I
 
 En el detalle del acta se muestran destinatario, estado, fecha, vencimiento y error. El estado «Aceptado por el servidor de correo» confirma la respuesta SMTP, no la entrega en la bandeja del destinatario. El personal con permiso de firmas puede reenviar. Cada reenvío invalida los enlaces anteriores; también los invalidan los cambios de contenido, destinatario y anulación.
 
-Si falla el envío, el acta permanece pendiente. No cree otra: reintente desde su detalle. Los fallos transitorios reciben hasta tres intentos; un resultado incierto no se repite automáticamente. Tras un reinicio, un proceso interrumpido aparece como error o incierto después de tres minutos. Revise si llegó el mensaje antes de reenviar.
+Si falla el envío, el acta permanece pendiente. No cree otra: reintente desde su detalle. Los fallos transitorios reciben hasta tres intentos; un resultado incierto no se repite automáticamente. El tiempo máximo de inactividad de la conexión SMTP es de 60 segundos. Tras un reinicio, un proceso interrumpido aparece como error o incierto después de cinco minutos, dando margen a los reintentos y a la preparación del PDF. Revise si llegó el mensaje antes de reenviar.
 
 Los enlaces anteriores a esta actualización quedan revocados. Las actas pendientes requieren un envío explícito; la migración no envía correos masivos.
 
 ## Configuración privada
 
-En la carpeta de instalación resuelta por FINESA_LOCAL_DIR (normalmente bajo LocalAppData/FinesaInventario), crear **smtp.env** con ACTAS_SMTP_HOST=smtp-mail.outlook.com y ACTAS_SMTP_PASSWORD asignada al secreto del buzón. No guardar el archivo en Git ni OneDrive. Sus permisos deben limitarse al usuario del servicio, SYSTEM y administradores.
+En la carpeta de instalación resuelta por FINESA_LOCAL_DIR (normalmente bajo LocalAppData/FinesaInventario), crear **smtp.env** con ACTAS_SMTP_HOST=smtp.office365.com, ACTAS_SMTP_NAME=finesa-inventario.local y ACTAS_SMTP_PASSWORD asignada al secreto del buzón. No guardar el archivo en Git ni OneDrive. Sus permisos deben limitarse al usuario del servicio, SYSTEM y administradores. En el despliegue de Plataforma, estas variables se configuran en el archivo privado **app.env**, montado como solo lectura en el contenedor.
+
+ACTAS_SMTP_HOST selecciona el servidor de destino; su valor predeterminado es **smtp.office365.com**. ACTAS_SMTP_NAME establece la identidad que el cliente anuncia en EHLO/HELO y usa **finesa-inventario.local** cuando no se configura. Plataforma puede sustituirla por el nombre DNS aprobado del servidor del inventario. Esta identidad evita depender del nombre automático del proceso o contenedor; no cambia el destinatario, el servidor SMTP ni la URL de los enlaces de firma. Reinicie la aplicación después de modificar estos valores.
 
 El remitente y usuario son **notificaciones@finesa.com.co**. La conexión utiliza TCP 587, STARTTLS obligatorio, TLS 1.2 o superior y validación de certificado. El iniciador carga estos secretos solo al servir la aplicación, no durante la compilación. No se modifica el SMTP de recuperación de Supabase/Mailpit.
 

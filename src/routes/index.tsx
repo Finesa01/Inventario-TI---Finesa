@@ -8,6 +8,7 @@ import { registrarActividadGlobal, limpiarActividadGlobal } from "@/lib/inactivi
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/lib/theme";
+import { FinesaLogo } from "@/components/FinesaLogo";
 import { toast } from "sonner";
 import { ArrowRight, Loader2 } from "lucide-react";
 
@@ -107,18 +108,7 @@ function Login() {
       <div className="login-card w-full max-w-[410px] rounded-2xl border border-border/80 bg-card/90 p-7 shadow-2xl backdrop-blur-xl sm:p-8">
         <div className="mb-6 flex flex-col items-center text-center">
           <h1 className="sr-only">Finesa — Plataforma de activos TI y actas digitales</h1>
-          <div className="flex items-center justify-center">
-            <img
-              src="/logo-finesa-light.png"
-              alt="Finesa"
-              className="h-16 w-auto max-w-[260px] object-contain drop-shadow-sm transition-all duration-200 dark:hidden"
-            />
-            <img
-              src="/logo-finesa-dark.png"
-              alt="Finesa"
-              className="hidden h-16 w-auto max-w-[260px] object-contain drop-shadow-sm transition-all duration-200 dark:block"
-            />
-          </div>
+          <FinesaLogo className="w-56 drop-shadow-sm" />
           <p className="mt-2 text-xs text-muted-foreground">
             Plataforma de activos TI y actas digitales
           </p>

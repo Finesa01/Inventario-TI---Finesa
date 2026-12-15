@@ -1,4 +1,5 @@
 import { readSmtpConfig } from "./smtp-config.mjs";
+import { readTelemetryConfig } from "./telemetry-config.mjs";
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHmac, randomBytes } from "node:crypto";
@@ -87,6 +88,7 @@ function appEnv() {
     ...process.env,
     ...readAdConfig(runtime),
     ...(action === "serve" ? readSmtpConfig(runtime) : {}),
+    ...(["serve", "telemetry-check"].includes(action) ? readTelemetryConfig(runtime) : {}),
     LOCAL_ONLY: "true",
     VITE_LOCAL_ONLY: "true",
     PUBLIC_SIGNATURE_ORIGIN: lan.signatureOrigin || "",
@@ -367,17 +369,25 @@ try {
     }
   } else if (action === "build") {
     run("bun", ["run", "build"], { env: appEnv() });
-  } else if (action === "serve") {
-    run(process.execPath, [".output/server/index.mjs"], {
-      env: { ...appEnv(), NODE_ENV: "production" },
+  } else if (action === "telemetry-check") {
+    run(process.execPath, ["deploy/platform/telemetry-check.mjs", ...process.argv.slice(3)], {
+      env: appEnv(),
     });
+  } else if (action === "serve") {
+    run(
+      process.execPath,
+      ["--import", "./scripts/telemetry-preload.mjs", ".output/server/index.mjs"],
+      {
+        env: { ...appEnv(), NODE_ENV: "production" },
+      },
+    );
   } else if (action === "stop") {
     docker("stop");
   } else if (action === "status") {
     docker("ps");
   } else {
     console.log(
-      "node scripts/local.mjs prepare [ruta-supabase-runtime] | up | migrate | admin | verify | build | serve | stop | status",
+      "node scripts/local.mjs prepare [ruta-supabase-runtime] | up | migrate | admin | verify | build | serve | telemetry-check [--database|--queries] | stop | status",
     );
   }
 } catch (error) {

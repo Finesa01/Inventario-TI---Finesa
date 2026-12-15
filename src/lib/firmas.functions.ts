@@ -124,7 +124,8 @@ export const estadoCorreoActa = createServerFn({ method: "POST" })
     if (
       row &&
       ["preparando", "enviando"].includes(row.estado) &&
-      Date.now() - new Date(row.created_at).getTime() > 180000
+      // Permitir los tres intentos SMTP de hasta 60 s y la preparación del PDF.
+      Date.now() - new Date(row.created_at).getTime() > 300000
     ) {
       return {
         ...row,

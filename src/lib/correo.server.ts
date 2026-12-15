@@ -6,7 +6,9 @@ export function transporteCorreo() {
   if (!password)
     throw new Error("Configure el envío SMTP de actas en la instalación del servidor.");
   return nodemailer.createTransport({
-    host: process.env["ACTAS_SMTP_HOST"] || "smtp-mail.outlook.com",
+    host: process.env["ACTAS_SMTP_HOST"] || "smtp.office365.com",
+    // Windows y los contenedores no siempre tienen un nombre DNS para EHLO.
+    name: process.env["ACTAS_SMTP_NAME"] || "finesa-inventario.local",
     port: 587,
     secure: false,
     requireTLS: true,
@@ -14,7 +16,7 @@ export function transporteCorreo() {
     tls: { minVersion: "TLSv1.2", rejectUnauthorized: true },
     connectionTimeout: 15_000,
     greetingTimeout: 10_000,
-    socketTimeout: 25_000,
+    socketTimeout: 60_000,
     dnsTimeout: 10_000,
     logger: false,
     debug: false,
@@ -41,7 +43,9 @@ export function clasificarErrorCorreo(error: unknown) {
     ? "No se pudo confirmar la respuesta SMTP. El correo podría haberse entregado; revise antes de reenviar."
     : e?.code === "EAUTH" || code === 535
       ? "El servidor SMTP rechazó la autenticación del buzón. Revise sus credenciales y la habilitación de SMTP AUTH."
-      : `No se pudo enviar el correo${code ? ` (SMTP ${code})` : ""}. Revise la conexión y configuración del buzón.`;
+      : e?.code === "ETIMEDOUT"
+        ? "El servidor de correo no respondió dentro del tiempo límite. Revise la conexión con Microsoft 365 y reintente el envío desde esta acta."
+        : `No se pudo enviar el correo${code ? ` (SMTP ${code})` : ""}. Revise la conexión y configuración del buzón.`;
   return { incierto, transitorio, mensaje };
 }
 
