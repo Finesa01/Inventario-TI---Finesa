@@ -5,6 +5,12 @@ proxy Nginx HTTPS y consulta de usuarios por LDAPS. El ingreso sigue usando el
 microservicio AD. Conserva aceptación de actas por correo, permisos y documentos históricos.
 No requiere Node, Bun, PowerShell ni una sesión de Windows en el servidor.
 
+La gestión de acceso utiliza la [jerarquía de USRINVTI, administradores y auxiliares](jerarquia-usuarios.md).
+USRINVTI administra cuentas admin y consulta auditoría; los administradores comparten la
+operación y la gestión de auxiliares. El ingreso mantiene el microservicio AD; LDAPS se usa
+para consultar los datos de usuarios durante el alta. La activación de esta jerarquía es un
+paso explícito y no queda acreditada por esta guía.
+
 El código oficial se obtiene de [Finesa01/Inventario-TI---Finesa](https://github.com/Finesa01/Inventario-TI---Finesa).
 Instalar Git en el servidor y seguir [Actualizaciones desde GitHub](actualizaciones-github.md)
 para la primera descarga y todos los cambios posteriores. El ZIP de entrega sirve como
@@ -20,7 +26,7 @@ referencia; los despliegues se identifican por el commit completo aprobado en es
 | Entrada    | TCP 443 desde los CIDR autorizados; ninguna publicación de PostgreSQL ni Supabase Studio                                                                  |
 | Salida AD  | URL del microservicio, claves AES originales y ruta de red; LDAPS TCP 636 al controlador, DNS corporativo y CA de confianza                               |
 | Directorio | Base DN y cuenta técnica con lectura de sAMAccountName, displayName, mail y userAccountControl; sin privilegios de administrador de dominio               |
-| Correo     | Servidor SMTP aprobado, TCP 587, STARTTLS, buzón automatizacionti@finesa.com.co y contraseña privada                                                        |
+| Correo     | Servidor SMTP aprobado, TCP 587, STARTTLS, buzón automatizacionti@finesa.com.co y contraseña privada                                                      |
 | Operación  | Hora sincronizada, respaldos fuera del servidor, monitoreo, responsable de recuperación y renovación de certificados                                      |
 
 La referencia de recursos procede de [Supabase](https://supabase.com/docs/guides/self-hosting/docker);
@@ -187,9 +193,13 @@ bash deploy/platform/finesa.sh up
 bash deploy/platform/finesa.sh status
 ```
 
-La base nueva no crea administradores automáticamente. El rol administrador se asigna
-solo mediante SQL, según las reglas vigentes. Para la entrega acordada, seguir la
-migración de datos: restaura el administrador y las vinculaciones ya existentes.
+La base nueva no crea cuentas automáticamente. Para una migración se conservan las
+identidades, vínculos AD y ecosistema del respaldo. Con respaldo verificado y las migraciones
+compatibles aplicadas, TI ejecuta el [bootstrap protegido de USRINVTI](jerarquia-usuarios.md#activación-inicial-por-ti)
+solo sobre su identidad preexistente y verificada. Después, USRINVTI crea los administradores
+operativos desde la aplicación; no se asignan roles según grupos o correos enviados por el navegador.
+Una instalación vacía requiere preparar esa identidad por un procedimiento administrativo
+privado antes del bootstrap. No crear una cuenta admin con contraseña local.
 preflight comprueba configuración; no afirma que AD o Microsoft acepten las credenciales.
 La prueba real de ingreso, consulta LDAPS y SMTP desde el servidor sigue siendo obligatoria.
 
@@ -328,7 +338,9 @@ Los logs se rotan y Nginx no registra URLs ni tokens. /health/live comprueba el 
 - HTTPS válido, aplicación y APIs cliente disponibles desde las redes autorizadas.
 - Rechazo desde otra red aunque se falsifiquen cabeceras de IP.
 - Sin acceso externo a PostgreSQL, Studio, API administrativa Auth ni administración Realtime.
-- Ingreso AD, búsqueda LDAPS y creación de un auxiliar de prueba con permisos limitados.
+- Ingreso por el microservicio AD y búsqueda LDAPS de usuarios para el alta.
+- USRINVTI abre Administradores y Auditoría, sin acceso operativo; crear/suspender/reactivar un administrador de prueba autorizado.
+- El administrador tiene operación completa y gestiona auxiliares, pero no consulta auditoría ni administra otras cuentas admin. Verificar un auxiliar con permisos limitados.
 - Lectura de empleados/equipos, actualización entre dos sesiones y acceso a archivos.
 - Firma técnica original visible en acta/PDF; aceptación por correo sin duplicar movimientos.
 - Envío a un destinatario corporativo designado, revisión del estado SMTP y aceptación desde la red.

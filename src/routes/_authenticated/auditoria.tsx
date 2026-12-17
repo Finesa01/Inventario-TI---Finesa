@@ -14,7 +14,9 @@ export const Route = createFileRoute("/_authenticated/auditoria")({
 
 function Auditoria() {
   const { data: me } = useMe();
-  if (!me?.isAdmin)
-    return <p className="text-muted-foreground">La auditoría es solo para el administrador.</p>;
+  if (!me?.isSuperAdmin)
+    return (
+      <p className="text-muted-foreground">La auditoría es exclusiva del superadministrador.</p>
+    );
   return <AuditoriaPanel />;
 }

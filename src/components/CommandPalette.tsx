@@ -352,7 +352,26 @@ export function CommandPalette() {
 
             {/* Navigation */}
             <CommandPrimitive.Group heading="Navegación" className={groupCls}>
-              {me.isEmpleado ? (
+              {me.isSuperAdmin ? (
+                <>
+                  <CommandPrimitive.Item
+                    value="administradores cuentas corporativas acceso"
+                    onSelect={() => run(() => nav({ to: "/administradores" }))}
+                    className={itemCls}
+                  >
+                    <UserCog className="h-4 w-4 text-muted-foreground" />
+                    <span className="flex-1">Administradores</span>
+                  </CommandPrimitive.Item>
+                  <CommandPrimitive.Item
+                    value="auditoria bitacora seguridad"
+                    onSelect={() => run(() => nav({ to: "/auditoria" }))}
+                    className={itemCls}
+                  >
+                    <ScrollText className="h-4 w-4 text-muted-foreground" />
+                    <span className="flex-1">Auditoría del sistema</span>
+                  </CommandPrimitive.Item>
+                </>
+              ) : me.isEmpleado ? (
                 <CommandPrimitive.Item
                   value="mis equipos y actas portal"
                   onSelect={() => run(() => nav({ to: "/mi-portal" }))}
@@ -468,15 +487,7 @@ export function CommandPalette() {
                         className={itemCls}
                       >
                         <UserCog className="h-4 w-4 text-muted-foreground group-data-[selected=true]:text-primary" />
-                        <span className="flex-1">Usuarios y permisos</span>
-                      </CommandPrimitive.Item>
-                      <CommandPrimitive.Item
-                        value="ir a auditoria bitacora seguridad"
-                        onSelect={() => run(() => nav({ to: "/auditoria" }))}
-                        className={itemCls}
-                      >
-                        <ScrollText className="h-4 w-4 text-muted-foreground group-data-[selected=true]:text-primary" />
-                        <span className="flex-1">Auditoría del sistema</span>
+                        <span className="flex-1">Auxiliares y permisos</span>
                       </CommandPrimitive.Item>
                     </>
                   )}

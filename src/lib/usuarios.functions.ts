@@ -48,12 +48,14 @@ type Ctx = {
   userId: string;
 };
 
-async function esAdmin(ctx: Ctx) {
-  const [{ data: admin }, { data: activo }] = await Promise.all([
+async function ecosistemaAdmin(ctx: Ctx) {
+  const [admin, activo, owner] = await Promise.all([
     ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "admin" }),
     ctx.supabase.rpc("is_active", { _user_id: ctx.userId }),
+    ctx.supabase.rpc("my_owner_id"),
   ]);
-  return !!admin && !!activo;
+  if (admin.error || activo.error || owner.error) return null;
+  return admin.data === true && activo.data === true ? owner.data : null;
 }
 const NO_ADMIN = { error: "Solo el Administrador puede realizar esta acción." };
 
@@ -61,7 +63,7 @@ export const consultarAuxiliarAD = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ usuarioAD: usuarioADSchema }).parse(d))
   .handler(async ({ data, context }) => {
-    if (!(await esAdmin(context))) return NO_ADMIN;
+    if (!(await ecosistemaAdmin(context))) return NO_ADMIN;
     if (!checkRateLimit(`consulta-ad:${context.userId}:${clientIp()}`, 20, 5 * 60_000).allowed)
       return { error: "Demasiadas consultas al directorio. Intente en unos minutos." };
     try {
@@ -83,7 +85,8 @@ export const crearAuxiliar = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    if (!(await esAdmin(context))) return NO_ADMIN;
+    const ownerId = await ecosistemaAdmin(context);
+    if (!ownerId) return NO_ADMIN;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const vinculo = await supabaseAdmin
       .from("ad_identidades")
@@ -119,7 +122,7 @@ export const crearAuxiliar = createServerFn({ method: "POST" })
       verificarOperacion(
         await supabaseAdmin
           .from("user_roles")
-          .insert({ user_id: id, role: "auxiliar", owner_id: context.userId }),
+          .insert({ user_id: id, role: "auxiliar", owner_id: ownerId }),
       );
       verificarOperacion(
         await supabaseAdmin.rpc("reemplazar_permisos_usuario", {
@@ -161,14 +164,15 @@ export const actualizarPermisos = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ userId: z.string().uuid(), permisos: permisosSchema }).parse(d))
   .handler(async ({ data, context }) => {
-    if (!(await esAdmin(context))) return NO_ADMIN;
+    const ownerId = await ecosistemaAdmin(context);
+    if (!ownerId) return NO_ADMIN;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: esAux } = await supabaseAdmin
       .from("user_roles")
       .select("id")
       .eq("user_id", data.userId)
       .eq("role", "auxiliar")
-      .eq("owner_id", context.userId)
+      .eq("owner_id", ownerId)
       .maybeSingle();
     if (!esAux)
       return { error: "Solo se pueden configurar permisos de auxiliares de su ecosistema." };
@@ -185,13 +189,14 @@ export const actualizarPermisos = createServerFn({ method: "POST" })
 export const obtenerPermisosExtraUsuarios = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    if (!(await esAdmin(context))) return { extras: {} as Record<string, string[]> };
+    const ownerId = await ecosistemaAdmin(context);
+    if (!ownerId) return { extras: {} as Record<string, string[]> };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: roles, error: rolesError } = await supabaseAdmin
       .from("user_roles")
       .select("user_id")
       .eq("role", "auxiliar")
-      .eq("owner_id", context.userId);
+      .eq("owner_id", ownerId);
     if (rolesError) throw new Error(rolesError.message);
     const extras: Record<string, string[]> = {};
     for (const r of roles ?? []) {
@@ -326,19 +331,18 @@ export const cambiarEstadoUsuario = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ userId: z.string().uuid(), activo: z.boolean() }).parse(d))
   .handler(async ({ data, context }) => {
-    if (!(await esAdmin(context))) return NO_ADMIN;
+    const ownerId = await ecosistemaAdmin(context);
+    if (!ownerId) return NO_ADMIN;
     if (data.userId === context.userId) return { error: "No puede suspender su propia cuenta." };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: roles } = await supabaseAdmin
       .from("user_roles")
       .select("role, owner_id")
       .eq("user_id", data.userId);
-    if (roles?.some((r) => r.role === "admin")) {
-      return { error: "Las cuentas de Administrador solo se gestionan en la base de datos." };
+    if (roles?.some((r) => r.role === "admin" || r.role === "superadmin")) {
+      return { error: "Solo el Superadministrador puede gestionar administradores." };
     }
-    const perteneceEcosistema = roles?.some(
-      (r) => r.role === "auxiliar" && r.owner_id === context.userId,
-    );
+    const perteneceEcosistema = roles?.some((r) => r.role === "auxiliar" && r.owner_id === ownerId);
     if (!perteneceEcosistema) {
       return { error: "No tiene autorización sobre este usuario." };
     }
@@ -372,7 +376,8 @@ export const cambiarPasswordAuxiliar = createServerFn({ method: "POST" })
     z.object({ userId: z.string().uuid(), password: z.string().min(8).max(72) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    if (!(await esAdmin(context))) return NO_ADMIN;
+    const ownerId = await ecosistemaAdmin(context);
+    if (!ownerId) return NO_ADMIN;
     const pwdErr = validarPoliticaPassword(data.password);
     if (pwdErr) return { error: pwdErr };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -381,8 +386,8 @@ export const cambiarPasswordAuxiliar = createServerFn({ method: "POST" })
       .select("role, owner_id")
       .eq("user_id", data.userId);
     if (
-      !roles?.some((r) => r.role === "auxiliar" && r.owner_id === context.userId) ||
-      roles.some((r) => r.role === "admin")
+      !roles?.some((r) => r.role === "auxiliar" && r.owner_id === ownerId) ||
+      roles.some((r) => r.role === "admin" || r.role === "superadmin")
     ) {
       return { error: "Solo se puede cambiar la contraseña de auxiliares de su ecosistema." };
     }
@@ -415,16 +420,22 @@ export const eliminarAuxiliar = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ userId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    if (!(await esAdmin(context))) return NO_ADMIN;
+    const ownerId = await ecosistemaAdmin(context);
+    if (!ownerId) return NO_ADMIN;
     if (data.userId === context.userId) return { error: "No puede eliminar su propia cuenta." };
+    if (data.userId === ownerId)
+      return {
+        error:
+          "La cuenta que conserva el ecosistema histórico no se puede eliminar. Manténgala inactiva por trazabilidad.",
+      };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: roles } = await supabaseAdmin
       .from("user_roles")
       .select("role, owner_id")
       .eq("user_id", data.userId);
     if (
-      !roles?.some((r) => r.role === "auxiliar" && r.owner_id === context.userId) ||
-      roles.some((r) => r.role === "admin")
+      !roles?.some((r) => r.role === "auxiliar" && r.owner_id === ownerId) ||
+      roles.some((r) => r.role === "admin" || r.role === "superadmin")
     ) {
       return { error: "Solo se pueden eliminar cuentas de auxiliares de su ecosistema." };
     }

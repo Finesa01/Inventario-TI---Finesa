@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      configuracion_ecosistema: {
+        Row: { owner_id: string; portal_empleados_activo: boolean; updated_at: string }
+        Insert: { owner_id: string; portal_empleados_activo?: boolean; updated_at?: string }
+        Update: { owner_id?: string; portal_empleados_activo?: boolean; updated_at?: string }
+        Relationships: []
+      }
       acta_correos: { Row: { id: string; acta_id: string; token_id: string; actor_id: string; destinatario: string; snapshot: Json; estado: string; fase: string | null; actualizado_at: string; codigo_error: string | null; intentos: number; created_at: string; expires_at: string; enviado_at: string | null; aceptado_at: string | null; invalidado_at: string | null; pdf_path: string | null; pdf_hash: string | null; message_id: string | null; error: string | null; declaracion: string | null; ip: string | null; user_agent: string | null }; Insert: { id: string; acta_id: string; token_id: string; actor_id: string; destinatario: string; snapshot: Json; estado: string; fase: string | null; actualizado_at: string; codigo_error: string | null; intentos: number; created_at: string; expires_at: string; enviado_at: string | null; aceptado_at: string | null; invalidado_at: string | null; pdf_path: string | null; pdf_hash: string | null; message_id: string | null; error: string | null; declaracion: string | null; ip: string | null; user_agent: string | null }; Update: Partial<{ id: string; acta_id: string; token_id: string; actor_id: string; destinatario: string; snapshot: Json; estado: string; fase: string | null; actualizado_at: string; codigo_error: string | null; intentos: number; created_at: string; expires_at: string; enviado_at: string | null; aceptado_at: string | null; invalidado_at: string | null; pdf_path: string | null; pdf_hash: string | null; message_id: string | null; error: string | null; declaracion: string | null; ip: string | null; user_agent: string | null }>; Relationships: [] }
       ad_sesiones: {
         Row: { session_id: string; user_id: string; usuario_ad: string; created_at: string }
@@ -1125,6 +1131,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ecosistema_superadmin: { Args: Record<PropertyKey, never>; Returns: string | null }
+      registrar_administrador: { Args: { p_actor: string; p_user: string; p_usuario_ad: string }; Returns: undefined }
+      cambiar_estado_administrador: { Args: { p_actor: string; p_user: string; p_activo: boolean }; Returns: undefined }
+      leer_portal_empleados_activo: { Args: { p_actor?: string | null }; Returns: boolean }
+      guardar_portal_empleados_activo: { Args: { p_actor: string; p_activo: boolean }; Returns: undefined }
       telemetry_database_snapshot: { Args: Record<PropertyKey, never>; Returns: Json }
       telemetry_query_snapshot: { Args: Record<PropertyKey, never>; Returns: Json }
       puede_ver_evento_auditoria: { Args: { p_id: number }; Returns: boolean }
@@ -1344,7 +1355,7 @@ export type Database = {
         | "proveedores_editar"
         | "estadisticas_ver"
         | "catalogos_editar"
-      app_role: "admin" | "auxiliar" | "empleado"
+      app_role: "superadmin" | "admin" | "auxiliar" | "empleado"
       catalogo_tipo: "marca" | "tipo_equipo" | "sede" | "area" | "empresa"
       equipo_estado:
         | "disponible"
@@ -1495,7 +1506,7 @@ export const Constants = {
         "estadisticas_ver",
         "catalogos_editar",
       ],
-      app_role: ["admin", "auxiliar", "empleado"],
+      app_role: ["admin", "auxiliar", "empleado", "superadmin"],
       catalogo_tipo: ["marca", "tipo_equipo", "sede", "area", "empresa"],
       equipo_estado: [
         "disponible",

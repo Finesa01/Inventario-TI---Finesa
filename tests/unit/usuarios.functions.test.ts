@@ -39,6 +39,7 @@ const OTRO_ADMIN = "c0000000-0000-4000-8000-000000000003";
 const EMP_ID = "d0000000-0000-4000-8000-000000000004";
 const EMP_USER = "e0000000-0000-4000-8000-000000000005";
 const CAT_ID = "f0000000-0000-4000-8000-000000000006";
+const ECOSISTEMA = "a0000000-0000-4000-8000-000000000007";
 
 type Fn = (opts: { data?: unknown; context?: unknown }) => Promise<Record<string, unknown>>;
 const call = (fn: unknown, data: unknown, context?: unknown) => (fn as Fn)({ data, context });
@@ -126,6 +127,119 @@ describe("usuarios.functions", () => {
     expect(
       (usuarios.ingresoEmpleado as unknown as { middlewareList: unknown[] }).middlewareList,
     ).toEqual([]);
+  });
+
+  describe("administrador sucesor con ecosistema conservado", () => {
+    const sucesor = () => contexto(ADMIN, { admin: true, ownerId: ECOSISTEMA }).context;
+
+    it("crea el auxiliar en el ecosistema original y atribuye el alta al administrador actual", async () => {
+      const result = await call(
+        usuarios.crearAuxiliar,
+        { usuarioAD: "luis.soporte", permisos: ["equipos_editar"] },
+        sucesor(),
+      );
+      expect(result).toHaveProperty("id");
+      expect(admin.find("user_roles", "insert")[0]!.payload).toEqual({
+        user_id: result.id,
+        role: "auxiliar",
+        owner_id: ECOSISTEMA,
+      });
+      expect(admin.rpcs).toContainEqual({
+        name: "reemplazar_permisos_usuario",
+        args: { p_user: result.id, p_permisos: ["equipos_editar"], p_actor: ADMIN },
+      });
+      expect(admin.auditorias()[0]!.user_id).toBe(ADMIN);
+    });
+
+    it("consulta los permisos extra de los auxiliares del ecosistema original", async () => {
+      admin.setOnQuery((q) =>
+        q.table === "user_roles" ? { data: [{ user_id: AUX }] } : undefined,
+      );
+      expect(await call(usuarios.obtenerPermisosExtraUsuarios, undefined, sucesor())).toEqual({
+        extras: {},
+      });
+      expect(filtro(admin.find("user_roles", "select")[0]!, "owner_id")).toBe(ECOSISTEMA);
+      expect(admin.client.auth.admin.getUserById).toHaveBeenCalledWith(AUX);
+    });
+
+    it("conserva la cuenta del administrador anterior que identifica el ecosistema histórico", async () => {
+      rolesObjetivo([{ role: "auxiliar", owner_id: ECOSISTEMA }]);
+      expect(await call(usuarios.eliminarAuxiliar, { userId: ECOSISTEMA }, sucesor())).toEqual({
+        error:
+          "La cuenta que conserva el ecosistema histórico no se puede eliminar. Manténgala inactiva por trazabilidad.",
+      });
+      expect(admin.client.auth.admin.deleteUser).not.toHaveBeenCalled();
+      expect(admin.find("user_roles")).toEqual([]);
+    });
+
+    const gestiones = [
+      { nombre: "permisos", fn: usuarios.actualizarPermisos, data: { userId: AUX, permisos: [] } },
+      { nombre: "estado", fn: usuarios.cambiarEstadoUsuario, data: { userId: AUX, activo: false } },
+      {
+        nombre: "contraseña local heredada",
+        fn: usuarios.cambiarPasswordAuxiliar,
+        data: { userId: AUX, password: "Nueva2026!" },
+      },
+      { nombre: "eliminación", fn: usuarios.eliminarAuxiliar, data: { userId: AUX } },
+    ];
+
+    it.each(gestiones)(
+      "permite gestionar $nombre sin confundir actor y propietario",
+      async ({ fn, data }) => {
+        admin.setOnQuery((q) => {
+          if (q.table === "user_roles")
+            return {
+              data: q.single ? { id: "rol-1" } : [{ role: "auxiliar", owner_id: ECOSISTEMA }],
+            };
+          if (q.table === "profiles")
+            return {
+              data: {
+                id: AUX,
+                email: "aux@finesa.com.co",
+                nombre: "Aux",
+                acceso_ad_obligatorio: false,
+              },
+            };
+          return undefined;
+        });
+        expect(await call(fn, data, sucesor())).toEqual({ ok: true });
+        for (const evento of admin.auditorias()) expect(evento.user_id).toBe(ADMIN);
+        for (const rpc of admin.rpcs) expect(rpc.args).toHaveProperty("p_actor", ADMIN);
+      },
+    );
+
+    it.each(gestiones)(
+      "rechaza $nombre de otra propiedad aunque coincida con el UUID del administrador",
+      async ({ fn, data }) => {
+        rolesObjetivo([{ role: "auxiliar", owner_id: ADMIN }]);
+        expect(await call(fn, data, sucesor())).toHaveProperty("error");
+        expect(admin.client.auth.admin.updateUserById).not.toHaveBeenCalled();
+        expect(admin.client.auth.admin.deleteUser).not.toHaveBeenCalled();
+        expect(admin.rpcs).toEqual([]);
+      },
+    );
+
+    it.each([null, "error"])(
+      "bloquea el alta si no confirma el ecosistema: %s",
+      async (failure) => {
+        const c = contexto(ADMIN, { admin: true, ownerId: null });
+        if (failure === "error")
+          c.sb.setOnRpc((name) =>
+            name === "my_owner_id"
+              ? { data: ECOSISTEMA, error: { message: "Fallo de consulta" } }
+              : { data: true },
+          );
+        expect(
+          await call(
+            usuarios.crearAuxiliar,
+            { usuarioAD: "luis.soporte", permisos: [] },
+            c.context,
+          ),
+        ).toHaveProperty("error");
+        expect(h.lookupAD).not.toHaveBeenCalled();
+        expect(admin.client.auth.admin.createUser).not.toHaveBeenCalled();
+      },
+    );
   });
 
   // ---------------------------------------------------------------------------
@@ -499,7 +613,7 @@ describe("usuarios.functions", () => {
         adminCtx().context,
       );
       expect(r).toEqual({
-        error: "Las cuentas de Administrador solo se gestionan en la base de datos.",
+        error: "Solo el Superadministrador puede gestionar administradores.",
       });
       expect(admin.client.auth.admin.updateUserById).not.toHaveBeenCalled();
     });

@@ -10,6 +10,7 @@ export type Me = {
   activo: boolean;
   roles: string[];
   permisos: Permiso[];
+  isSuperAdmin: boolean;
   isAdmin: boolean;
   isStaff: boolean;
   isEmpleado: boolean;
@@ -54,8 +55,9 @@ export const meQuery = queryOptions({
       : [];
     const permisos = [...new Set<Permiso>([...dbPermisos, ...extraPermisos])];
     const activo = p.data?.activo ?? false;
-    const isAdmin = activo && roles.includes("admin");
-    const isStaff = activo && (isAdmin || roles.includes("auxiliar"));
+    const isSuperAdmin = activo && roles.includes("superadmin");
+    const isAdmin = activo && !isSuperAdmin && roles.includes("admin");
+    const isStaff = activo && !isSuperAdmin && (isAdmin || roles.includes("auxiliar"));
     return {
       id,
       email: user.email ?? "",
@@ -64,9 +66,10 @@ export const meQuery = queryOptions({
       activo,
       roles,
       permisos,
+      isSuperAdmin,
       isAdmin,
       isStaff,
-      isEmpleado: activo && roles.includes("empleado") && !isStaff,
+      isEmpleado: activo && roles.includes("empleado") && !isStaff && !isSuperAdmin,
       can: (x) => isAdmin || (isStaff && permisos.includes(x)),
     };
   },

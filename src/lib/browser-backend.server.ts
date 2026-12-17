@@ -104,7 +104,7 @@ async function validatedUpload(request: Request, headers: Headers): Promise<Body
   return new Uint8Array(clean.bytes);
 }
 
-function eventStream(
+async function eventStream(
   request: Request,
   resolved: NonNullable<Awaited<ReturnType<typeof resolveBrowserSession>>>,
 ) {
@@ -113,6 +113,12 @@ function eventStream(
     Buffer.from(session.access.split(".")[1]!, "base64url").toString("utf8"),
   );
   const identity = String(claims.sub);
+  const [staff, employee] = await Promise.all([
+    client.rpc("is_staff", { _user_id: identity }),
+    client.rpc("has_role", { _user_id: identity, _role: "empleado" }),
+  ]);
+  if (staff.error || employee.error || (staff.data !== true && employee.data !== true))
+    return json({ error: "No tiene acceso a eventos operativos." }, 403);
   if ((liveConnections.get(identity) || 0) >= 8)
     return json({ error: "Demasiadas conexiones." }, 429);
   liveConnections.set(identity, (liveConnections.get(identity) || 0) + 1);

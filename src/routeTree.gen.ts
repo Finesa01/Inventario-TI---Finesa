@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as RecuperarRouteImport } from './routes/recuperar'
 import { Route as RestablecerRouteImport } from './routes/restablecer'
+import { Route as AuthenticatedAdministradoresRouteImport } from './routes/_authenticated/administradores'
 import { Route as AuthenticatedAjustesRouteImport } from './routes/_authenticated/ajustes'
 import { Route as AuthenticatedAuditoriaRouteImport } from './routes/_authenticated/auditoria'
 import { Route as AuthenticatedCargaMasivaRouteImport } from './routes/_authenticated/carga-masiva'
@@ -54,6 +55,12 @@ const RestablecerRoute = RestablecerRouteImport.update({
   path: '/restablecer',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdministradoresRoute =
+  AuthenticatedAdministradoresRouteImport.update({
+    id: '/administradores',
+    path: '/administradores',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAjustesRoute = AuthenticatedAjustesRouteImport.update({
   id: '/ajustes',
   path: '/ajustes',
@@ -171,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/recuperar': typeof RecuperarRoute
   '/restablecer': typeof RestablecerRoute
+  '/administradores': typeof AuthenticatedAdministradoresRoute
   '/ajustes': typeof AuthenticatedAjustesRoute
   '/auditoria': typeof AuthenticatedAuditoriaRoute
   '/carga-masiva': typeof AuthenticatedCargaMasivaRoute
@@ -197,6 +205,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/recuperar': typeof RecuperarRoute
   '/restablecer': typeof RestablecerRoute
+  '/administradores': typeof AuthenticatedAdministradoresRoute
   '/ajustes': typeof AuthenticatedAjustesRoute
   '/auditoria': typeof AuthenticatedAuditoriaRoute
   '/carga-masiva': typeof AuthenticatedCargaMasivaRoute
@@ -225,6 +234,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/recuperar': typeof RecuperarRoute
   '/restablecer': typeof RestablecerRoute
+  '/_authenticated/administradores': typeof AuthenticatedAdministradoresRoute
   '/_authenticated/ajustes': typeof AuthenticatedAjustesRoute
   '/_authenticated/auditoria': typeof AuthenticatedAuditoriaRoute
   '/_authenticated/carga-masiva': typeof AuthenticatedCargaMasivaRoute
@@ -253,6 +263,7 @@ export interface FileRouteTypes {
     | '/'
     | '/recuperar'
     | '/restablecer'
+    | '/administradores'
     | '/ajustes'
     | '/auditoria'
     | '/carga-masiva'
@@ -279,6 +290,7 @@ export interface FileRouteTypes {
     | '/'
     | '/recuperar'
     | '/restablecer'
+    | '/administradores'
     | '/ajustes'
     | '/auditoria'
     | '/carga-masiva'
@@ -306,6 +318,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/recuperar'
     | '/restablecer'
+    | '/_authenticated/administradores'
     | '/_authenticated/ajustes'
     | '/_authenticated/auditoria'
     | '/_authenticated/carga-masiva'
@@ -368,6 +381,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/restablecer'
       preLoaderRoute: typeof RestablecerRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/administradores': {
+      id: '/_authenticated/administradores'
+      path: '/administradores'
+      fullPath: '/administradores'
+      preLoaderRoute: typeof AuthenticatedAdministradoresRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/ajustes': {
       id: '/_authenticated/ajustes'
@@ -520,6 +540,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAdministradoresRoute: typeof AuthenticatedAdministradoresRoute
   AuthenticatedAjustesRoute: typeof AuthenticatedAjustesRoute
   AuthenticatedAuditoriaRoute: typeof AuthenticatedAuditoriaRoute
   AuthenticatedCargaMasivaRoute: typeof AuthenticatedCargaMasivaRoute
@@ -541,6 +562,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAdministradoresRoute: AuthenticatedAdministradoresRoute,
   AuthenticatedAjustesRoute: AuthenticatedAjustesRoute,
   AuthenticatedAuditoriaRoute: AuthenticatedAuditoriaRoute,
   AuthenticatedCargaMasivaRoute: AuthenticatedCargaMasivaRoute,

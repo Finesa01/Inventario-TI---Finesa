@@ -93,13 +93,23 @@ function Ajustes() {
       ? "perfil"
       : tab;
 
-  const rol = me.isAdmin ? "Administrador" : me.isStaff ? "Auxiliar de soporte" : "Empleado";
+  const rol = me.isSuperAdmin
+    ? "Superadministrador"
+    : me.isAdmin
+      ? "Administrador"
+      : me.isStaff
+        ? "Auxiliar de soporte"
+        : "Empleado";
 
   return (
     <div className="max-w-4xl space-y-6">
       <PageHeader
         title="Configuración"
-        desc="Personalice su perfil, apariencia de la interfaz, firma electrónica y preferencias globales."
+        desc={
+          me.isSuperAdmin
+            ? "Consulte su perfil y configure la apariencia y su sesión."
+            : "Consulte su perfil y configure la apariencia, su sesión y firma electrónica."
+        }
       />
 
       {/* Interactive Segmented Tab Bar */}
@@ -148,7 +158,9 @@ function Ajustes() {
           <AparienciaCard />
         </div>
       )}
-      {actual === "seguridad" && <SeguridadPanel userId={me.id} isStaff={me.isStaff} />}
+      {actual === "seguridad" && (
+        <SeguridadPanel userId={me.id} puedeVerAuditoria={me.isSuperAdmin} />
+      )}
       {actual === "firma" && me.isStaff && <Firma />}
     </div>
   );
@@ -764,12 +776,18 @@ function Firma() {
   );
 }
 
-function SeguridadPanel({ userId, isStaff }: { userId: string; isStaff: boolean }) {
+function SeguridadPanel({
+  userId,
+  puedeVerAuditoria,
+}: {
+  userId: string;
+  puedeVerAuditoria: boolean;
+}) {
   const [idleMin, setIdleMin] = useState<number>(() => leerMinutosInactividad());
 
   const eventosSeguridad = useQuery({
     queryKey: ["mi-seguridad-auditoria", userId],
-    enabled: isStaff,
+    enabled: puedeVerAuditoria,
     queryFn: async () => {
       const { data } = await supabase
         .from("auditoria")
@@ -861,7 +879,7 @@ function SeguridadPanel({ userId, isStaff }: { userId: string; isStaff: boolean 
       </section>
 
       {/* Actividad reciente de seguridad de la cuenta */}
-      {isStaff && (
+      {puedeVerAuditoria && (
         <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-2xs">
           <div className="border-b border-border/70 bg-muted/20 px-6 py-4">
             <div className="flex items-center gap-2">
