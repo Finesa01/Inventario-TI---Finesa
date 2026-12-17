@@ -25,7 +25,7 @@ Las guardas de edición directa se ejecutan como `SECURITY INVOKER` y distinguen
 
 ## Auditoría
 
-Cada evento nuevo recibe un `owner_id` calculado desde el documento, el snapshot o el actor. El administrador puede ver los eventos de aceptación y correo de su ecosistema aunque `user_id` sea nulo. Un auxiliar no recibe acceso a auditoría.
+Cada evento nuevo recibe un `owner_id` calculado desde el documento, el snapshot o el actor. La jerarquía de `20261218131000_jerarquia_administracion.sql` reserva la consulta y exportación de auditoría al superadministrador de ese ecosistema, incluidos los eventos de aceptación y correo sin `user_id`. Administradores y auxiliares no reciben acceso a la bitácora; conservan los historiales operativos autorizados de equipos y actas. El superadministrador no recibe permisos operativos ni acceso a archivos de Storage del inventario.
 
 Los eventos antiguos permanecen intactos. Para las filas sin `owner_id`, la lectura resuelve el contexto desde el snapshot o documento existente; si no puede determinarse un propietario, falla cerrado. Los triggers que impiden actualizar o eliminar auditoría siguen activos.
 

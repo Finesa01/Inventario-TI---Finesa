@@ -4,6 +4,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase, refreshBrowserIdentity } from "@/integrations/supabase/client";
 import { ingresoAD, obtenerConfigAD } from "@/lib/ad.functions";
+import { loadVerifiedMe } from "@/lib/me";
+import { destinoInicial } from "@/lib/route-access";
 import { registrarActividadGlobal, limpiarActividadGlobal } from "@/lib/inactividad";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,17 +54,18 @@ function Login() {
     setTransporteSeguro(window.isSecureContext);
   }, []);
 
-  const irDestino = useCallback(() => {
-    nav({ to: "/panel", replace: true });
-  }, [nav]);
+  const irDestino = useCallback(async () => {
+    const me = await loadVerifiedMe(qc);
+    if (me) await nav({ to: destinoInicial(me), replace: true });
+  }, [nav, qc]);
 
   useEffect(() => {
     supabase.auth
       .getUser()
-      .then(({ data, error }) => {
+      .then(async ({ data, error }) => {
         if (!error && data.user) {
           registrarActividadGlobal();
-          irDestino();
+          await irDestino();
         } else {
           limpiarActividadGlobal();
         }
@@ -90,7 +93,7 @@ function Login() {
       if (!(await refreshBrowserIdentity())) throw new Error("No se pudo verificar la sesión.");
       registrarActividadGlobal();
       qc.removeQueries({ queryKey: ["me"] });
-      irDestino();
+      await irDestino();
     } catch {
       toast.error("No fue posible ingresar con su cuenta corporativa. Intente nuevamente.");
     } finally {

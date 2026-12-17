@@ -83,6 +83,29 @@ beforeEach(() => {
 });
 
 describe("Sesión AD con autorización existente", () => {
+  it("admite al superadministrador vinculado a AD sin asignarle permisos operativos", async () => {
+    h.role = "superadmin";
+    expect(await iniciarSesionAD("usrinvti", "fixture-password")).toEqual({ ok: true });
+    expect(h.authenticate).toHaveBeenCalledWith("usrinvti", "fixture-password");
+    expect(admin.find("user_roles", "insert")).toEqual([]);
+    expect(admin.client.auth.admin.createUser).not.toHaveBeenCalled();
+  });
+  it.each([["superadmin", "admin"], ["admin", "auxiliar"], ["rol-desconocido"]])(
+    "rechaza roles no exclusivos o desconocidos antes de llamar al proveedor (%j)",
+    async (...roles) => {
+      admin.setOnQuery((q) =>
+        q.table === "ad_identidades"
+          ? { data: { user_id: ID } }
+          : q.table === "user_roles"
+            ? { data: roles.map((role) => ({ role })) }
+            : { data: null },
+      );
+      expect(await iniciarSesionAD("usrinvti", "fixture-password")).toHaveProperty("error");
+      expect(h.authenticate).not.toHaveBeenCalled();
+      expect(h.link).not.toHaveBeenCalled();
+      expect(h.setCookie).not.toHaveBeenCalled();
+    },
+  );
   it("entrega una cookie HttpOnly sin devolver tokens y registra auditoría sin elevar roles", async () => {
     expect(await iniciarSesionAD("roddy", "password")).toEqual({ ok: true });
     expect(h.setCookie).toHaveBeenCalledWith(

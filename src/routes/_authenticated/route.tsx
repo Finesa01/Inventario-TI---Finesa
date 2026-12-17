@@ -16,7 +16,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase, checkBrowserIdentity } from "@/integrations/supabase/client";
 import { loadVerifiedMe, useMe } from "@/lib/me";
 import { createRealtimeInvalidator, REALTIME_QUERY_KEYS } from "@/lib/realtime-invalidation";
-import { puedeAccederRuta } from "@/lib/route-access";
+import { destinoInicial, puedeAccederRuta } from "@/lib/route-access";
 import { catalogosQuery } from "@/lib/catalogos";
 import { cargaMasivaStore, useCargaMasivaStore } from "@/lib/cargaMasivaStore";
 import { obtenerConfigPortal } from "@/lib/ajustes.functions";
@@ -86,11 +86,11 @@ export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async ({ context, location }) => {
     const me = await loadVerifiedMe(context.queryClient);
     if (!me) throw redirect({ to: "/", replace: true });
-    if (me.activo && (me.isStaff || me.isEmpleado)) {
+    if (me.activo && (me.isSuperAdmin || me.isStaff || me.isEmpleado)) {
       if (!puedeAccederRuta(me, location.pathname)) {
-        throw redirect({ to: me.isEmpleado ? "/mi-portal" : "/panel", replace: true });
+        throw redirect({ to: destinoInicial(me), replace: true });
       }
-      void context.queryClient.prefetchQuery(catalogosQuery);
+      if (me.isStaff) void context.queryClient.prefetchQuery(catalogosQuery);
     }
     return { lastSignInAt: me.lastSignInAt };
   },
@@ -133,17 +133,18 @@ function Shell() {
 
   const blocker = useBlocker({
     shouldBlockFn: ({ next }) => {
-      if (cargaMasiva.fase === "procesando" && next.pathname !== "/carga-masiva") {
+      if (me?.isStaff && cargaMasiva.fase === "procesando" && next.pathname !== "/carga-masiva") {
         return true;
       }
       return false;
     },
     withResolver: true,
-    enableBeforeUnload: () => cargaMasiva.fase === "procesando",
+    enableBeforeUnload: () => !!me?.isStaff && cargaMasiva.fase === "procesando",
   });
 
   // Sincronización en tiempo real (Supabase Realtime) para actualizar automáticamente paneles y repositorios
   useEffect(() => {
+    if (!me?.isStaff && !me?.isEmpleado) return;
     const invalidator = createRealtimeInvalidator(qc);
     let subscribed = false;
     const callbacks: Record<string, () => void> = {
@@ -202,7 +203,7 @@ function Shell() {
       invalidator.dispose();
       stream.close();
     };
-  }, [qc]);
+  }, [qc, me?.isStaff, me?.isEmpleado]);
 
   const registrarActividad = useCallback(() => {
     registrarActividadGlobal();
@@ -402,7 +403,7 @@ function Shell() {
     );
   }
 
-  if (!me || !me.activo || (!me.isStaff && !me.isEmpleado)) {
+  if (!me || !me.activo || (!me.isSuperAdmin && !me.isStaff && !me.isEmpleado)) {
     return (
       <div className="login-bg flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
         <div className="max-w-sm rounded-2xl border border-border/80 bg-card/90 p-7 shadow-xl backdrop-blur-xl">
@@ -419,99 +420,108 @@ function Shell() {
   }
 
   const can = (p: Permiso) => me.can(p);
-  const grupos: NavGroup[] = me.isEmpleado
+  const grupos: NavGroup[] = me.isSuperAdmin
     ? [
         {
-          id: "portal",
-          items: [{ to: "/mi-portal", label: "Mis equipos y actas", icon: Inbox, show: true }],
+          id: "superadministracion",
+          items: [
+            { to: "/administradores", label: "Administradores", icon: UserCog, show: true },
+            { to: "/auditoria", label: "Auditoría", icon: ScrollText, show: true },
+          ],
         },
       ]
-    : [
-        {
-          id: "inicio",
-          items: [{ to: "/panel", label: "Panel", icon: LayoutDashboard, show: true }],
-        },
-        {
-          id: "inventario",
-          label: "Inventario",
-          icon: Package,
-          items: [
-            { to: "/equipos", label: "Equipos", icon: Laptop, show: true },
-            {
-              to: "/reabastecimiento",
-              label: "Reabastecimiento",
-              icon: ShoppingCart,
-              show: can("reabastecimiento_gestionar"),
-            },
-            {
-              to: "/proveedores",
-              label: "Proveedores",
-              icon: Truck,
-              show: can("proveedores_editar"),
-            },
-            {
-              to: "/carga-masiva",
-              label: "Carga masiva",
-              icon: Upload,
-              show: can("cargas_masivas"),
-            },
-          ],
-        },
-        {
-          id: "actas",
-          label: "Personas y actas",
-          icon: FileSignature,
-          items: [
-            { to: "/empleados", label: "Empleados", icon: Users, show: true },
-            {
-              to: "/actas/nueva",
-              label: "Nueva acta",
-              icon: FileSignature,
-              show: can("actas_entrega") || can("actas_devolucion"),
-            },
-            {
-              to: "/actas",
-              label: "Repositorio de actas",
-              icon: FolderOpen,
-              show: can("repositorio_ver"),
-            },
-          ],
-        },
-        {
-          id: "analisis",
-          label: "Análisis",
-          icon: BarChart3,
-          items: [
-            {
-              to: "/estadisticas",
-              label: "Estadísticas",
-              icon: BarChart3,
-              show: can("estadisticas_ver"),
-            },
-            {
-              to: "/reportes",
-              label: "Reportes",
-              icon: FileBarChart,
-              show: can("reportes_exportar"),
-            },
-          ],
-        },
-        {
-          id: "admin",
-          label: "Administración",
-          icon: ShieldCheck,
-          items: [
-            {
-              to: "/catalogos",
-              label: "Catálogos",
-              icon: Tags,
-              show: me.isAdmin || can("catalogos_editar"),
-            },
-            { to: "/usuarios", label: "Usuarios y permisos", icon: UserCog, show: me.isAdmin },
-            { to: "/auditoria", label: "Auditoría", icon: ScrollText, show: me.isAdmin },
-          ],
-        },
-      ];
+    : me.isEmpleado
+      ? [
+          {
+            id: "portal",
+            items: [{ to: "/mi-portal", label: "Mis equipos y actas", icon: Inbox, show: true }],
+          },
+        ]
+      : [
+          {
+            id: "inicio",
+            items: [{ to: "/panel", label: "Panel", icon: LayoutDashboard, show: true }],
+          },
+          {
+            id: "inventario",
+            label: "Inventario",
+            icon: Package,
+            items: [
+              { to: "/equipos", label: "Equipos", icon: Laptop, show: true },
+              {
+                to: "/reabastecimiento",
+                label: "Reabastecimiento",
+                icon: ShoppingCart,
+                show: can("reabastecimiento_gestionar"),
+              },
+              {
+                to: "/proveedores",
+                label: "Proveedores",
+                icon: Truck,
+                show: can("proveedores_editar"),
+              },
+              {
+                to: "/carga-masiva",
+                label: "Carga masiva",
+                icon: Upload,
+                show: can("cargas_masivas"),
+              },
+            ],
+          },
+          {
+            id: "actas",
+            label: "Personas y actas",
+            icon: FileSignature,
+            items: [
+              { to: "/empleados", label: "Empleados", icon: Users, show: true },
+              {
+                to: "/actas/nueva",
+                label: "Nueva acta",
+                icon: FileSignature,
+                show: can("actas_entrega") || can("actas_devolucion"),
+              },
+              {
+                to: "/actas",
+                label: "Repositorio de actas",
+                icon: FolderOpen,
+                show: can("repositorio_ver"),
+              },
+            ],
+          },
+          {
+            id: "analisis",
+            label: "Análisis",
+            icon: BarChart3,
+            items: [
+              {
+                to: "/estadisticas",
+                label: "Estadísticas",
+                icon: BarChart3,
+                show: can("estadisticas_ver"),
+              },
+              {
+                to: "/reportes",
+                label: "Reportes",
+                icon: FileBarChart,
+                show: can("reportes_exportar"),
+              },
+            ],
+          },
+          {
+            id: "admin",
+            label: "Administración",
+            icon: ShieldCheck,
+            items: [
+              {
+                to: "/catalogos",
+                label: "Catálogos",
+                icon: Tags,
+                show: me.isAdmin || can("catalogos_editar"),
+              },
+              { to: "/usuarios", label: "Auxiliares y permisos", icon: UserCog, show: me.isAdmin },
+            ],
+          },
+        ];
 
   const visibles = grupos
     .map((g) => ({ ...g, items: g.items.filter((i) => i.show) }))
@@ -521,7 +531,13 @@ function Shell() {
   const grupoActivo = (g: NavGroup) =>
     g.items.some((i) => enRuta(i.to) && !(i.to === "/actas" && path === "/actas/nueva"));
 
-  const rol = me.isAdmin ? "Administrador" : me.isStaff ? "Auxiliar de soporte" : "Empleado";
+  const rol = me.isSuperAdmin
+    ? "Superadministrador"
+    : me.isAdmin
+      ? "Administrador"
+      : me.isStaff
+        ? "Auxiliar de soporte"
+        : "Empleado";
 
   const linkCls = (compacto: boolean) =>
     cn(
@@ -640,7 +656,7 @@ function Shell() {
           )}
         >
           <Link
-            to={me.isEmpleado ? "/mi-portal" : "/panel"}
+            to={destinoInicial(me)}
             aria-label="Finesa — Inventario y actas"
             onClick={() => setOpen(false)}
             className={cn("flex min-w-0 flex-col items-start", mini && "lg:hidden")}
@@ -822,17 +838,14 @@ function Shell() {
             >
               <Menu className="h-4 w-4" />
             </button>
-            <Link
-              to={me.isEmpleado ? "/mi-portal" : "/panel"}
-              aria-label="Finesa — Inventario y actas"
-            >
+            <Link to={destinoInicial(me)} aria-label="Finesa — Inventario y actas">
               <FinesaLogo variant="dashboard" className="w-40" alt="" />
             </Link>
           </div>
         </header>
 
         <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-8">
-          {cargaMasiva.fase === "procesando" && (
+          {me.isStaff && cargaMasiva.fase === "procesando" && (
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-xs text-foreground shadow-xs animate-in fade-in">
               <div className="flex items-center gap-3 min-w-0">
                 <Loader2 className="h-5 w-5 animate-spin text-warning shrink-0" />

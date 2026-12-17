@@ -3,12 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/me";
 import { useCatalogos } from "@/lib/catalogos";
-import { fmtFecha, errMsg } from "@/lib/constantes";
+import { errMsg } from "@/lib/constantes";
 import { COLUMNAS, HOJAS, descargarPlantilla, type HojaId } from "@/lib/cargaMasiva";
 import { PageHeader } from "@/components/Estado";
 import { ImportExcel } from "@/components/ImportExcel";
 import { toast } from "sonner";
-import { FileSpreadsheet, History, Laptop, Link2, ShieldCheck, Users } from "lucide-react";
+import { FileSpreadsheet, Laptop, Link2, ShieldCheck, Users } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/carga-masiva")({
   head: () => ({
@@ -52,19 +52,6 @@ function CargaMasiva() {
         .eq("activo", true)
         .order("nombre");
       if (error) throw error;
-      return data ?? [];
-    },
-  });
-  const historial = useQuery({
-    queryKey: ["cargas-masivas-recientes"],
-    enabled: !!me?.isAdmin,
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("auditoria")
-        .select("id, detalle, created_at")
-        .eq("accion", "CARGA_MASIVA")
-        .order("created_at", { ascending: false })
-        .limit(6);
       return data ?? [];
     },
   });
@@ -173,33 +160,6 @@ function CargaMasiva() {
               <li>Cada carga queda registrada en la bitácora de auditoría.</li>
             </ul>
           </section>
-
-          {me.isAdmin && (
-            <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-2xs">
-              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <History className="h-4 w-4 text-primary" />
-                Cargas recientes
-              </div>
-              <ul className="mt-2.5 divide-y divide-border/60">
-                {historial.isLoading && (
-                  <li className="py-2 text-[11px] text-muted-foreground">Cargando…</li>
-                )}
-                {!historial.isLoading && !historial.data?.length && (
-                  <li className="py-2 text-[11px] text-muted-foreground">
-                    Aún no hay cargas registradas.
-                  </li>
-                )}
-                {historial.data?.map((h) => (
-                  <li key={h.id} className="py-2">
-                    <div className="font-mono text-[10px] text-muted-foreground">
-                      {fmtFecha(h.created_at, true)}
-                    </div>
-                    <div className="text-[11px] leading-relaxed text-foreground">{h.detalle}</div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
         </aside>
       </div>
     </div>

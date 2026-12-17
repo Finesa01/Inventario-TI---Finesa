@@ -2,6 +2,8 @@
 
 [Índice de documentación](README.md) · Revisión: 24 de noviembre de 2026.
 
+La gestión de cuentas sigue la [jerarquía de USRINVTI, administradores y auxiliares](jerarquia-usuarios.md). El apartado de altas administrativas se actualizó el 17 de diciembre de 2026; no presupone que esa activación se haya realizado en el entorno.
+
 ## 1. Requisitos y distribución
 
 La configuración del proyecto utiliza **Node 24**, **Bun 1.4.4**, Git y Docker con contenedores Linux y Compose **2.24.4 o superior**. Estas son las versiones de referencia del proyecto, no una recomendación de versiones más recientes. Los comandos de esta guía se ejecutan desde `Finesa-Project`, salvo el bloque inicial de descarga.
@@ -35,22 +37,20 @@ bun install --frozen-lockfile
 node scripts/local.mjs prepare
 node scripts/local.mjs up
 node scripts/local.mjs migrate
-node scripts/local.mjs admin
-node scripts/local.mjs build
-node scripts/local.mjs serve
 ```
 
 Supabase debe estar en `self-hosted/v0.8.3`, revisión `bc27d2661edd09a5d0b8d76ce33da6d4071a756e`. `prepare` comprueba esa revisión, genera claves y copia la configuración. Rechaza sobrescribir una instalación preparada o crear claves incompatibles con volúmenes existentes.
 
-`admin` crea la cuenta inicial mediante Auth Admin y asigna el rol mediante SQL. Guarda sus credenciales en `administrador-local.json` dentro de la carpeta de instalación. Si ya hay usuarios y no están las credenciales esperadas, no crea un administrador nuevo automáticamente. No publicar el contenido de ese archivo.
+La base vacía no crea usuarios. El comando `node scripts/local.mjs admin` está retirado y no debe utilizarse para crear una cuenta administrativa con contraseña local. TI debe preparar y verificar la identidad corporativa preexistente USRINVTI en Auth, perfil, vínculo AD y ecosistema, o conservarla mediante la restauración de una instalación existente. Con respaldo y las migraciones aplicadas, seguir el [bootstrap protegido](jerarquia-usuarios.md#activación-inicial-por-ti). Si la identidad no cumple las comprobaciones del script, detener la activación; no sustituirla por otra persona ni modificar UUID históricos.
 
-`serve` permanece en primer plano. Abrir una segunda terminal para verificar:
+Configurar el microservicio AD y el proveedor de consulta del directorio del [apartado 9](#9-acceso-con-active-directory). Después de preparar la identidad y activar la jerarquía, compilar y arrancar:
 
 ```powershell
-node scripts/local.mjs verify
+node scripts/local.mjs build
+node scripts/local.mjs serve
 ```
 
-Esta comprobación inicia sesión, lee tablas con RLS, comprueba buckets privados, sube/descarga/elimina un archivo temporal en `facturas` y verifica la respuesta HTTP de la aplicación. No es una prueba completa de todos los flujos de negocio. Si la contraseña inicial fue cambiada, las credenciales guardadas pueden dejar de servir para esta comprobación.
+`serve` permanece en primer plano. Ingresar como USRINVTI por AD, comprobar Administradores y Auditoría y crear el primer administrador operativo desde la pantalla. Verificar con una cuenta autorizada que el administrador puede operar y gestionar auxiliares, pero no consultar auditoría; comprobar también los permisos de un auxiliar de prueba. No utilizar `local.mjs verify` como prueba de acceso de estos roles: es una comprobación histórica que depende de una contraseña local y no acredita sesión AD.
 
 ## 3. Inicio y apagado diario
 
@@ -242,15 +242,17 @@ No deducir el vínculo automáticamente del nombre o correo de AD. Una cuenta so
 
 Una vez configurado el servicio y las vinculaciones, cambiar `AD_ENABLED="true"`. Compilar esta versión con `node scripts/local.mjs build` y reiniciar la aplicación. Cambios posteriores de `ad.env` requieren reiniciar el servidor, sin recompilar. Mantener el archivo privado también en el equipo donde se ejecuta el servidor.
 
-Probar **Cuenta corporativa AD** con una cuenta vinculada y confirmar que mantiene exactamente sus módulos y permisos. Probar los rechazos mediante pruebas automatizadas; evitar intentos de contraseña incorrecta contra AD que puedan bloquear cuentas corporativas. Si falta configuración o el algoritmo es incompatible, la interfaz muestra acceso corporativo no disponible. La pantalla ya no ofrece acceso local como alternativa. El alta de auxiliares vincula automáticamente el usuario AD indicado por el administrador, sin contraseña local. Aplicar `20261130160000_auxiliares_ad.sql` antes de desplegar esta versión. El microservicio no ofrece búsqueda de directorio sin contraseña; para el alta, el servidor local Windows consulta `Get-ADUser` usando la identidad de Windows que ejecuta Node. Esa cuenta debe poder leer nombre, correo y estado en AD y tener disponible el módulo de PowerShell `ActiveDirectory` (RSAT). El formulario muestra esos datos como solo lectura y el servidor los vuelve a consultar al crear; si no puede consultarlos, no crea la cuenta. Las cuentas antiguas sin vínculo y los empleados requieren vinculación por TI.
+Probar **Acceso al sistema** con una cuenta vinculada y confirmar que mantiene sus módulos y permisos. Probar los rechazos mediante pruebas automatizadas; evitar intentos de contraseña incorrecta contra AD que puedan bloquear cuentas corporativas. Si falta configuración o el algoritmo es incompatible, la interfaz muestra acceso corporativo no disponible. La pantalla no ofrece acceso local como alternativa. Los administradores se dan de alta desde la sesión de USRINVTI; los auxiliares, desde la sesión de un administrador. Ambas altas vinculan el usuario AD sin contraseña local. Aplicar todas las migraciones de la versión, incluidas auxiliares AD y jerarquía, antes de desplegar el código compatible.
+
+El microservicio sigue validando las credenciales al ingresar, pero no ofrece búsqueda de directorio sin contraseña. Para consultar usuarios durante el alta, el servidor local Windows utiliza `Get-ADUser` con la identidad de Windows que ejecuta Node. Esa cuenta debe poder leer nombre, correo y estado en AD y tener el módulo de PowerShell `ActiveDirectory` (RSAT). El formulario muestra los datos como solo lectura y el servidor vuelve a consultarlos al crear; si no puede, no crea la cuenta. En Linux, la consulta se configura por LDAPS según la guía de Plataforma. Este proveedor de búsqueda no reemplaza el microservicio de login. Las cuentas antiguas sin vínculo y los empleados requieren revisión por TI.
 
 El formulario exige HTTPS o localhost; el servidor rechaza credenciales del navegador por HTTP desde la LAN. El proxy de Plataforma termina TLS y reemplaza las cabeceras reenviadas. La URL HTTP interna del microservicio AD y la URL HTTPS de la aplicación son configuraciones diferentes.
 
 AD se verifica durante el ingreso; después la sesión se renueva con Supabase. No se guardan contraseñas AD, no se envían correos de acceso y no se importan los atributos `rol`/`grupo` como permisos. La integración no incluye inicio automático de Windows ni MFA.
 
-### Hacer obligatorio AD para el administrador
+### Política AD para administradores anteriores
 
-El requisito elegido es **administrador exclusivamente por AD**. La migración `20261127190549_admin_solo_ad.sql` instala el control con activación separada para evitar bloquear la operación antes de configurar el servicio. No basta con `AD_ENABLED=true`: esa variable habilita el proveedor; `ad_politica.admin_obligatorio` exige una sesión validada por AD al administrador.
+El requisito elegido es **acceso corporativo**. El superadministrador exige AD independientemente de la política y los administradores/auxiliares nuevos tienen `profiles.acceso_ad_obligatorio=true`. La política `ad_politica.admin_obligatorio`, instalada originalmente por `20261127190549_admin_solo_ad.sql`, permite exigirlo también a administradores anteriores que no tengan ese indicador. `AD_ENABLED=true` habilita el proveedor, pero no sustituye ninguno de esos controles de autorización. No cambiar la política para habilitar el bootstrap: seguir el procedimiento protegido de USRINVTI.
 
 Después de un ingreso AD real satisfactorio del administrador y sin cerrar esa sesión, ejecutar desde SQL de TI:
 
@@ -266,8 +268,8 @@ where id and exists (
 returning admin_obligatorio;
 ```
 
-Debe devolver una fila con `true`; cero filas significa que falta una sesión AD reciente del administrador. Verificar entonces que esa sesión puede consultar el inventario y que una sesión separada por contraseña local queda rechazada. Las sesiones locales anteriores también quedan sin acceso a los datos; los helpers de autorización protegen las funciones de servidor y las RPC. Las credenciales locales podrían seguir produciendo un token en Supabase Auth, pero ese token no habilita el inventario ni Storage como administrador. Los enlaces de recuperación tampoco generan la prueba AD necesaria. La política no afecta los métodos existentes de auxiliares y empleados.
+Debe devolver una fila con `true`; cero filas significa que falta una sesión AD reciente de un administrador operativo. Verificar que esa sesión puede consultar el inventario y que una sesión local no satisface el requisito. Las sesiones locales anteriores también quedan sin acceso a los datos; los helpers de autorización protegen las funciones de servidor y las RPC. Un token obtenido mediante credenciales locales o recuperación no aporta la prueba AD. Los indicadores de acceso obligatorio de cuentas nuevas y el requisito del superadministrador siguen vigentes independientemente de esta política.
 
-Con la política activa, desactivar `ad_identidades.activo` bloquea tanto nuevos ingresos como el acceso de las sesiones AD del administrador. Desactivar únicamente `AD_ENABLED` impide nuevos ingresos AD, pero las sesiones ya autorizadas mantienen el ciclo normal de Supabase. La contraseña corporativa se administra en AD, no desde la recuperación local. Los comandos históricos `local.mjs admin`/`verify` usan contraseña local; su lectura autenticada no sirve como prueba de acceso administrativo tras exigir AD.
+Para cuentas que requieren AD, desactivar `ad_identidades.activo` bloquea nuevos ingresos y el acceso con sus sesiones AD. La suspensión desde la gestión de usuarios revoca las sesiones. Desactivar únicamente `AD_ENABLED` impide nuevos ingresos AD; no es un mecanismo de suspensión y no elimina de inmediato las sesiones ya autorizadas. La contraseña corporativa se administra en AD. `local.mjs admin` está retirado; la comprobación histórica `local.mjs verify` no acredita el acceso administrativo mediante AD.
 
-Si se necesita revertir la activación por una incidencia, solo TI mediante SQL puede ejecutar `update public.ad_politica set admin_obligatorio=false where id;`. Esta operación vuelve a permitir el método local y debe tratarse como un cambio explícito de la política de acceso; la aplicación nunca lo hace automáticamente ante un error del proveedor.
+Una incidencia del proveedor no debe resolverse creando contraseñas administrativas locales ni relajando la jerarquía. Cualquier cambio de política por TI requiere evaluación explícita de las cuentas anteriores afectadas; desactivar `admin_obligatorio` no elimina la obligación del superadministrador ni `acceso_ad_obligatorio` de las cuentas nuevas. La aplicación no cambia esa política automáticamente. Para recuperar una versión anterior, seguir la restauración conjunta de código, datos, archivos y configuración compatible.

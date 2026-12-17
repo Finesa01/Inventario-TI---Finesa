@@ -15,11 +15,13 @@ const permisosPorRuta: Record<string, Permiso[]> = {
 // Control de navegación; RLS y las RPC siguen autorizando los datos y acciones.
 export function puedeAccederRuta(me: Me, pathname: string): boolean {
   const path = pathname.replace(/\/+$/, "") || "/";
-  if (!me.activo || (!me.isStaff && !me.isEmpleado)) return false;
+  if (!me.activo || (!me.isSuperAdmin && !me.isStaff && !me.isEmpleado)) return false;
   if (path === "/ajustes") return true;
+  if (me.isSuperAdmin) return path === "/administradores" || path === "/auditoria";
+  if (path === "/administradores" || path === "/auditoria") return false;
   if (me.isEmpleado) return path === "/mi-portal";
   if (path === "/mi-portal") return false;
-  if (path === "/usuarios" || path === "/auditoria") return me.isAdmin;
+  if (path === "/usuarios") return me.isAdmin;
   const permisos = permisosPorRuta[path];
   if (permisos) return permisos.some((permiso) => me.can(permiso));
   // El detalle de un acta también se usa al crearla o capturar su firma.
@@ -29,4 +31,8 @@ export function puedeAccederRuta(me: Me, pathname: string): boolean {
     );
   }
   return path === "/panel" || /^\/(equipos|empleados)(\/[^/]+)?$/.test(path);
+}
+
+export function destinoInicial(me: Pick<Me, "isSuperAdmin" | "isEmpleado">) {
+  return me.isSuperAdmin ? "/administradores" : me.isEmpleado ? "/mi-portal" : "/panel";
 }

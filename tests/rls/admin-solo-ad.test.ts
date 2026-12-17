@@ -6,6 +6,7 @@ const ADMIN = "c0000000-0000-4000-8000-000000000001";
 const AUX = "c0000000-0000-4000-8000-000000000002";
 const SID = "d0000000-0000-4000-8000-000000000001";
 const OTHER = "d0000000-0000-4000-8000-000000000002";
+const AUX_AD_SESSION = "d0000000-0000-4000-8000-000000000003";
 let db: PGlite;
 beforeAll(async () => {
   db = await createTestDatabase();
@@ -162,10 +163,16 @@ describe("Auxiliar corporativo", () => {
         expect(await allowed()).toBe(false);
         expect((await db.query("select * from public.empleados")).rows).toEqual([]);
       });
-      await withServiceRole(db, () =>
-        db.query("select public.registrar_sesion_ad($1,$2,'aux.test')", [OTHER, AUX]),
+      // Cambiar la política del perfil revoca la sesión previa. El siguiente
+      // ingreso corporativo debe crear una sesión Auth distinta y validarla en AD.
+      expect((await db.query("select id from auth.sessions where id=$1", [OTHER])).rows).toEqual(
+        [],
       );
-      await asSession(AUX, OTHER, async () => {
+      await db.query("insert into auth.sessions(id,user_id) values($1,$2)", [AUX_AD_SESSION, AUX]);
+      await withServiceRole(db, () =>
+        db.query("select public.registrar_sesion_ad($1,$2,'aux.test')", [AUX_AD_SESSION, AUX]),
+      );
+      await asSession(AUX, AUX_AD_SESSION, async () => {
         expect(await allowed()).toBe(true);
         expect((await db.query("select public.has_role($1,'admin') as ok", [AUX])).rows).toEqual([
           { ok: false },
@@ -178,7 +185,7 @@ describe("Auxiliar corporativo", () => {
         ).rejects.toThrow(/permission denied/);
       });
       await db.query("delete from public.ad_identidades where user_id=$1", [AUX]);
-      await asSession(AUX, OTHER, async () => {
+      await asSession(AUX, AUX_AD_SESSION, async () => {
         expect(await allowed()).toBe(false);
       });
     } finally {

@@ -102,6 +102,7 @@ describe("BFF de datos y documentos", () => {
       subscribe: vi.fn((callback: (status: string) => void) => callback("SUBSCRIBED")),
     };
     const client = {
+      rpc: vi.fn(async (name: string) => ({ data: name === "is_staff", error: null })),
       channel: vi.fn(() => channel),
       realtime: { setAuth: vi.fn().mockResolvedValue(undefined) },
       removeChannel: vi.fn().mockResolvedValue(undefined),
@@ -120,5 +121,30 @@ describe("BFF de datos y documentos", () => {
     expect(client.realtime.setAuth).toHaveBeenCalledWith(access);
     await reader.cancel();
     expect(client.removeChannel).toHaveBeenCalledTimes(1);
+  });
+  it("no abre eventos operativos para superadministradores o roles sin operación", async () => {
+    const client = { rpc: vi.fn(async () => ({ data: false, error: null })), channel: vi.fn() };
+    const access = `fixture.${Buffer.from(JSON.stringify({ sub: "super-user" })).toString("base64url")}.fixture`;
+    h.resolve.mockResolvedValue({ session: { access }, client });
+    expect((await handleBrowserBackend(new Request("http://localhost/api/events")))?.status).toBe(
+      403,
+    );
+    expect(client.channel).not.toHaveBeenCalled();
+  });
+  it("no abre eventos si falla la comprobación de permisos aunque la otra consulta autorice", async () => {
+    const client = {
+      rpc: vi.fn(async (name: string) =>
+        name === "is_staff"
+          ? { data: true, error: null }
+          : { data: false, error: { message: "unavailable" } },
+      ),
+      channel: vi.fn(),
+    };
+    const access = `fixture.${Buffer.from(JSON.stringify({ sub: "staff-user" })).toString("base64url")}.fixture`;
+    h.resolve.mockResolvedValue({ session: { access }, client });
+    expect((await handleBrowserBackend(new Request("http://localhost/api/events")))?.status).toBe(
+      403,
+    );
+    expect(client.channel).not.toHaveBeenCalled();
   });
 });

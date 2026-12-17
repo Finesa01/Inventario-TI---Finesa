@@ -257,65 +257,9 @@ try {
       { input: sql, stdio: ["pipe", "inherit", "inherit"] },
     );
   } else if (action === "admin") {
-    const { createClient } = await import("@supabase/supabase-js");
-    const config = appEnv();
-    const client = createClient(config.SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY, {
-      auth: { persistSession: false },
-    });
-    const credentialsPath = join(runtime, "administrador-local.json");
-    let credentials;
-    if (existsSync(credentialsPath)) {
-      credentials = JSON.parse(readFileSync(credentialsPath, "utf8"));
-    } else {
-      const { data, error } = await client.auth.admin.listUsers();
-      if (error) throw error;
-      if (data.users.length)
-        throw new Error(
-          "Ya hay usuarios: no se crea ni reemplaza un administrador automáticamente.",
-        );
-      credentials = {
-        email: "admin@finesa.local",
-        password: `Fi!${randomBytes(18).toString("base64url")}7a`,
-        url: "http://localhost:8080",
-      };
-      writeFileSync(credentialsPath, JSON.stringify(credentials, null, 2), { mode: 0o600 });
-    }
-    const { data: existing, error: listError } = await client.auth.admin.listUsers();
-    if (listError) throw listError;
-    let user = existing.users.find((user) => user.email === credentials.email);
-    if (!user) {
-      const { data, error } = await client.auth.admin.createUser({
-        email: credentials.email,
-        password: credentials.password,
-        email_confirm: true,
-        user_metadata: { nombre: "Administrador local" },
-      });
-      if (error) throw error;
-      user = data.user;
-    }
-    if (!/^[a-f0-9-]{36}$/i.test(user.id)) throw new Error("Identificador de usuario inválido.");
-    const sql = `INSERT INTO public.user_roles (user_id, role, owner_id) VALUES ('${user.id}', 'admin', '${user.id}') ON CONFLICT (user_id, role) DO NOTHING;`;
-    run(
-      "docker",
-      [
-        ...composeArgs,
-        "exec",
-        "-T",
-        "db",
-        "psql",
-        "-U",
-        "postgres",
-        "-d",
-        "postgres",
-        "-v",
-        "ON_ERROR_STOP=1",
-      ],
-      { input: sql, stdio: ["pipe", "inherit", "inherit"] },
+    throw new Error(
+      "El alta local con contraseña está retirada. Inicialice USRINVTI siguiendo docs/jerarquia-usuarios.md y gestione administradores desde su pantalla.",
     );
-    const login = await client.auth.signInWithPassword(credentials);
-    if (login.error) throw login.error;
-    await client.auth.signOut();
-    console.log(`Administrador verificado. Credenciales guardadas en ${credentialsPath}`);
   } else if (action === "verify") {
     const { createClient } = await import("@supabase/supabase-js");
     const config = appEnv();

@@ -28,7 +28,11 @@ async function cuentaAutorizada(usuario: string) {
     supabaseAdmin.from("user_roles").select("role").eq("user_id", binding.user_id),
   ]);
   if (enabled.error || enabled.data !== true || roles.error || !roles.data?.length) return null;
-  if (roles.data.some(({ role }) => !["admin", "auxiliar", "empleado"].includes(role))) return null;
+  if (
+    roles.data.length !== 1 ||
+    roles.data.some(({ role }) => !["superadmin", "admin", "auxiliar", "empleado"].includes(role))
+  )
+    return null;
   if (roles.data.some(({ role }) => role === "empleado") && !(await leerPortalEmpleadosActivo()))
     return null;
   return binding.user_id;

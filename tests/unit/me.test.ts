@@ -68,6 +68,53 @@ describe("identidad validada en Supabase", () => {
     expect(me?.can("reportes_exportar")).toBe(true);
     expect(me?.can("cargas_masivas")).toBe(false);
   });
+  it.each([["superadmin"], ["superadmin", "admin", "auxiliar"]])(
+    "separa al superadministrador de los roles operativos incluso con permisos heredados: %s",
+    async (...roles) => {
+      const db = crearSupabaseMock({
+        onQuery: (q) => ({
+          data:
+            q.table === "profiles"
+              ? { activo: true, nombre: "Administración" }
+              : q.table === "user_roles"
+                ? roles.map((role) => ({ role }))
+                : [{ permiso: "equipos_editar" }],
+        }),
+      });
+      state.from.mockImplementation(db.client.from);
+      auth.getUser.mockResolvedValue({
+        data: { user: { id: "super", app_metadata: { permisos_extra: ["catalogos_editar"] } } },
+        error: null,
+      });
+      const me = await load();
+      expect(me?.isSuperAdmin).toBe(true);
+      expect(me?.isAdmin).toBe(false);
+      expect(me?.isStaff).toBe(false);
+      expect(me?.isEmpleado).toBe(false);
+      expect(me?.can("equipos_editar")).toBe(false);
+      expect(me?.can("catalogos_editar")).toBe(false);
+    },
+  );
+  it("conserva acceso operativo pleno para admin sin convertirlo en superadmin", async () => {
+    const db = crearSupabaseMock({
+      onQuery: (q) => ({
+        data:
+          q.table === "profiles"
+            ? { activo: true, nombre: "Administrador" }
+            : q.table === "user_roles"
+              ? [{ role: "admin" }]
+              : [],
+      }),
+    });
+    state.from.mockImplementation(db.client.from);
+    auth.getUser.mockResolvedValue({ data: { user: { id: "admin" } }, error: null });
+    const me = await load();
+    expect(me?.isSuperAdmin).toBe(false);
+    expect(me?.isAdmin).toBe(true);
+    expect(me?.isStaff).toBe(true);
+    expect(me?.can("equipos_editar")).toBe(true);
+    expect(me?.can("catalogos_editar")).toBe(true);
+  });
 });
 
 describe("navegación con identidad validada y caché breve", () => {

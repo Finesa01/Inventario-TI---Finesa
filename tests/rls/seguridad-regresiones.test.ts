@@ -292,15 +292,34 @@ describe("Trazabilidad y recepción solo mediante operaciones autorizadas", () =
 });
 
 describe("Auditoría de aceptación sin identidad de personal", () => {
-  it("el administrador ve eventos de su acta sin user_id, nunca los de otro ecosistema", async () => {
+  it("el evento sin user_id conserva su ecosistema y el administrador no puede leer auditoría", async () => {
     await db.query(
       "insert into auditoria(user_id,tabla,accion,registro_id,detalle) values(null,'actas','FIRMA',$1,'Evento sintético'),(null,'actas','FIRMA',$2,'Evento externo')",
       [ownActa, foreignActa],
     );
+    expect(
+      (
+        await db.query(
+          "select registro_id,owner_id from auditoria where accion='FIRMA' order by id",
+        )
+      ).rows,
+    ).toEqual([
+      { registro_id: ownActa, owner_id: ADMIN },
+      { registro_id: foreignActa, owner_id: EXTERNAL },
+    ]);
     await withUser(db, ADMIN, async () => {
       expect(
+        (
+          await db.query(
+            "select auth.uid() actor, is_active(auth.uid()) active, usuario_habilitado(auth.uid()) enabled, sesion_ad_autorizada() ad, my_owner_id() owner, has_role(auth.uid(),'admin') admin",
+          )
+        ).rows,
+      ).toEqual([
+        { actor: ADMIN, active: true, enabled: true, ad: true, owner: ADMIN, admin: true },
+      ]);
+      expect(
         (await db.query("select registro_id,owner_id from auditoria where accion='FIRMA'")).rows,
-      ).toEqual([{ registro_id: ownActa, owner_id: ADMIN }]);
+      ).toEqual([]);
     });
     await withUser(db, AUX, async () => {
       expect((await db.query("select id from auditoria")).rows).toHaveLength(0);
@@ -317,7 +336,7 @@ describe("Auditoría de aceptación sin identidad de personal", () => {
     await withUser(db, ADMIN, async () => {
       expect(
         (await db.query("select owner_id from auditoria where accion='LEGACY_FIRMA'")).rows,
-      ).toEqual([{ owner_id: null }]);
+      ).toEqual([]);
     });
     await denied(
       () => db.query("update auditoria set detalle='cambio' where accion='LEGACY_FIRMA'"),

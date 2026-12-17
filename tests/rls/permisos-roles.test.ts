@@ -69,15 +69,13 @@ describe("RLS y Seguridad: Roles y Permisos Granulares", () => {
     }
   });
 
-  it("Restricción user_roles_un_solo_admin: la base de datos no tolera más de un administrador", async () => {
-    // Intentando asignar como service_role/superusuario otro admin
+  it("Roles exclusivos: no admite promover un auxiliar agregándole otro rol", async () => {
     await expect(
-      db.query(
-        `insert into public.user_roles (user_id, role, owner_id)
-         values ($1::uuid, 'admin', null)`,
-        [AUX_CON_PERMISO],
-      ),
-    ).rejects.toThrow(/user_roles_un_solo_admin/);
+      db.query("insert into user_roles (user_id,role,owner_id) values($1,'admin',$2)", [
+        AUX_CON_PERMISO,
+        ADMIN_ID,
+      ]),
+    ).rejects.toThrow(/solo puede tener un rol/);
   });
 
   it("RLS Crear equipos: deniega la creación a quien no tenga 'equipos_editar'", async () => {

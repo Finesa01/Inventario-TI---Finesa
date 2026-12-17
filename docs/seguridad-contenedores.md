@@ -1,6 +1,7 @@
 # Seguridad de los contenedores y del punto de entrada
 
-Revisión: 15 de diciembre de 2026. Esta entrega debe aprobar las pruebas del SHA
+Revisión inicial: 15 de diciembre de 2026. Actualización de imgproxy: 17 de diciembre
+de 2026. Esta entrega debe aprobar las pruebas del SHA
 candidato antes de habilitar usuarios. Un resultado de Trivy sin hallazgos no
 demuestra ausencia de vulnerabilidades; sus resultados dependen de la base CVE y
 de los componentes que puede identificar.
@@ -13,9 +14,18 @@ los [avisos de seguridad de Nginx](https://nginx.org/en/security_advisories.html
 Las etapas de ejecución y herramientas no incluyen npm, npx ni Corepack.
 
 Los servicios se construyen como imágenes `finesa-*` con la misma `RELEASE_TAG`.
-Las bases de Auth 2.199.0, Realtime 2.177.1, Storage 1.98.7, Envoy 1.39.6 e
-imgproxy 4.0.25 corresponden a la configuración oficial de Supabase consultada en
+La referencia inicial de Auth 2.199.0, Realtime 2.177.1, Storage 1.98.7, Envoy 1.39.6
+e imgproxy 4.0.25 corresponde a la configuración oficial de Supabase consultada en
 el [commit 72936847bd8b7fe5a0b2693106354203206d9d65](https://github.com/supabase/supabase/blob/72936847bd8b7fe5a0b2693106354203206d9d65/docker/docker-compose.yml).
+La imagen actual de imgproxy es **4.0.27**, publicada por su proveedor y fijada en
+`services.Dockerfile` al digest de índice
+`sha256:16085e1d720e75f90df61eb4beaadb02726f32204a827419d38ccdf4d79301c4`.
+Su manifiesto Linux amd64 es
+`sha256:8d71f0d4938bd8746361cedf0651376d5421686082336a167f4107da359be401`.
+La [versión oficial](https://github.com/imgproxy/imgproxy/releases/tag/v4.0.27)
+incluye correcciones y actualización de dependencias. El resultado del escaneo
+del SHA final debe verificarse en CI; la matriz histórica de este documento no
+acredita esta versión nueva.
 `patch-os.sh` aplica las actualizaciones firmadas de la distribución sin desactivar
 la validación TLS. Las compilaciones corporativas admiten una CA como secreto de
 BuildKit. Un fallo de actualización detiene la construcción.
@@ -107,12 +117,14 @@ Los HIGH/CRITICAL que tienen corrección disponible bloquean la entrega. Los
 hallazgos sin corrección deben conservarse en el informe y evaluarse por
 alcanzabilidad; no se utilizan exclusiones generales para ocultarlos.
 
-## Interpretación de los avisos residuales
+## Matriz histórica e interpretación de los avisos residuales
 
 Escaneo local del 14 y 15-12-2026, Trivy 0.77.0 con inventario completo de paquetes y
 base de avisos de esa fecha. Las nueve imágenes `finesa-*` utilizan la etiqueta
 de ensayo `security-hardening`; sus IDs exactos, JSON saneados y SBOM están en
 `.cache/security-audit/final-images`. No se ha publicado esta etiqueta.
+Esta matriz corresponde a aquellas imágenes, incluida imgproxy **4.0.25**; no
+representa los resultados actuales de imgproxy 4.0.27 ni de un nuevo commit.
 
 | Imagen           |     Paquetes identificados | Críticos | Altos | Medios | Bajos | Sin severidad |
 | ---------------- | -------------------------: | -------: | ----: | -----: | ----: | ------------: |
@@ -127,8 +139,8 @@ de ensayo `security-hardening`; sus IDs exactos, JSON saneados y SBOM están en
 | imgproxy         |                        288 |        0 |     0 |     48 |     5 |             8 |
 | PostgREST        | 0, cobertura no disponible |        0 |     0 |      0 |     0 |             0 |
 
-Ningún HIGH/CRITICAL identificado tiene una versión corregida disponible según
-el escáner. La tabla conserva los avisos residuales; se interpretan a continuación.
+En aquel escaneo no se identificaron HIGH/CRITICAL con versión corregida disponible.
+La tabla conserva los avisos residuales de esa fecha; se interpretan a continuación.
 
 Los resultados se cuentan por imagen y paquete; no representan el número de
 vulnerabilidades explotables desde la aplicación. La evidencia conserva tanto

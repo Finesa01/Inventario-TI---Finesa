@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { puedeAccederRuta } from "@/lib/route-access";
+import { destinoInicial, puedeAccederRuta } from "@/lib/route-access";
 import type { Me } from "@/lib/me";
 import type { Permiso } from "@/lib/constantes";
 
-function perfil(rol: "admin" | "auxiliar" | "empleado", permisos: Permiso[] = []): Me {
+function perfil(
+  rol: "superadmin" | "admin" | "auxiliar" | "empleado",
+  permisos: Permiso[] = [],
+): Me {
   return {
     id: "user",
     email: "test@example.com",
@@ -11,14 +14,58 @@ function perfil(rol: "admin" | "auxiliar" | "empleado", permisos: Permiso[] = []
     activo: true,
     roles: [rol],
     permisos,
+    isSuperAdmin: rol === "superadmin",
     isAdmin: rol === "admin",
-    isStaff: rol !== "empleado",
+    isStaff: rol === "admin" || rol === "auxiliar",
     isEmpleado: rol === "empleado",
-    can: (p) => rol === "admin" || permisos.includes(p),
+    can: (p) => rol === "admin" || (rol === "auxiliar" && permisos.includes(p)),
   };
 }
 
 describe("rutas protegidas", () => {
+  it("el superadministrador solo abre administradores, auditoría y ajustes personales", () => {
+    const me = perfil("superadmin");
+    for (const path of ["/administradores", "/auditoria/", "/ajustes"]) {
+      expect(puedeAccederRuta(me, path)).toBe(true);
+    }
+    for (const path of [
+      "/panel",
+      "/usuarios",
+      "/equipos",
+      "/empleados/123",
+      "/actas/123",
+      "/actas/nueva",
+      "/catalogos",
+      "/carga-masiva",
+      "/estadisticas",
+      "/reportes",
+      "/mi-portal",
+    ]) {
+      expect(puedeAccederRuta(me, path)).toBe(false);
+    }
+    expect(puedeAccederRuta({ ...me, activo: false }, "/administradores")).toBe(false);
+  });
+  it("los administradores operan el inventario pero no consultan auditoría ni administradores", () => {
+    const me = perfil("admin");
+    for (const path of [
+      "/panel",
+      "/usuarios",
+      "/equipos",
+      "/actas/nueva",
+      "/carga-masiva",
+      "/catalogos",
+      "/ajustes",
+    ])
+      expect(puedeAccederRuta(me, path)).toBe(true);
+    for (const path of ["/auditoria", "/administradores"])
+      expect(puedeAccederRuta(me, path)).toBe(false);
+  });
+  it("resuelve el destino inicial por rol y evita enviar al superadministrador al inventario", () => {
+    expect(destinoInicial(perfil("superadmin"))).toBe("/administradores");
+    expect(destinoInicial(perfil("admin"))).toBe("/panel");
+    expect(destinoInicial(perfil("auxiliar"))).toBe("/panel");
+    expect(destinoInicial(perfil("empleado"))).toBe("/mi-portal");
+  });
   it("limita al empleado al portal y a sus ajustes aunque escriba una URL interna", () => {
     const me = perfil("empleado");
     expect(puedeAccederRuta(me, "/mi-portal/")).toBe(true);

@@ -1,36 +1,42 @@
 # Manual de usuario
 
-[Índice de documentación](README.md) · Revisión: 24 de noviembre de 2026.
+[Índice de documentación](README.md) · Jerarquía actualizada el 17 de diciembre de 2026.
 
 ## 1. Ingreso y preparación
 
-Con la instalación encendida, abrir `http://localhost:8080` en el equipo servidor. La pantalla de ingreso muestra únicamente **Cuenta corporativa AD**. Cada persona necesita una cuenta existente y autorizada en el inventario, vinculada por TI con su usuario de red.
+Con la instalación encendida, abrir `http://localhost:8080` en el equipo servidor o la URL HTTPS corporativa del despliegue. La pantalla **Acceso al sistema** utiliza el usuario y contraseña corporativos. Cada persona necesita una cuenta autorizada en el inventario y vinculada con su usuario AD; pertenecer al directorio no concede acceso por sí solo.
 
 Ingresar con el usuario de red (sin `FINESA\` ni `@dominio`) y la contraseña corporativa. Se conservan los permisos de la cuenta vinculada. El mensaje de acceso corporativo no disponible indica que falta la configuración del servicio. El formulario requiere abrir la aplicación por HTTPS o en localhost desde el equipo servidor; no transmite contraseñas corporativas desde una dirección LAN por HTTP. La conexión interna entre el servidor y el microservicio AD utiliza HTTP según lo confirmado por Plataforma.
 
-La política **administrador exclusivamente por AD** bloquea el acceso administrativo mediante contraseña local. En **Usuarios y permisos → Nuevo auxiliar**, registre nombre, correo corporativo y usuario de red, y seleccione sus permisos. El alta vincula automáticamente ese usuario AD y exige una sesión corporativa; no crea ni copia una contraseña local. El microservicio verifica la identidad y la contraseña al ingresar, no durante el alta: debe indicar un usuario ya existente en AD. Para cambiar lo que puede hacer, edite sus permisos; para retirar su acceso, suspenda la cuenta. Las cuentas antiguas sin vínculo y los empleados requieren revisión de TI.
+USRINVTI es el único **superadministrador** y abre inicialmente **Administradores**. Desde allí consulta el usuario AD, comprueba su nombre/correo de solo lectura y crea, suspende o reactiva administradores. No opera el inventario. Los administradores abren el **Panel**, tienen funciones operativas completas y fijas, y gestionan los auxiliares. Solo USRINVTI consulta la auditoría general.
+
+En **Auxiliares y permisos → Nuevo auxiliar**, el administrador introduce únicamente el usuario AD, consulta sus datos y selecciona sus permisos. El nombre y correo se recuperan del directorio y no se escriben manualmente. El servidor los comprueba nuevamente al confirmar. El alta vincula el usuario AD y exige una sesión corporativa; no crea ni copia una contraseña local. Todos los administradores del mismo ecosistema pueden gestionar esos auxiliares. Para cambiar sus funciones, editar los permisos; para retirar el acceso, suspender la cuenta. Las cuentas antiguas sin vínculo y los empleados requieren revisión de TI.
 
 Si la cuenta está inactiva o carece de rol, la aplicación no habilita los módulos. Para recuperar el acceso corporativo, solicitar a TI que revise el usuario AD y su vinculación con el inventario. El PIN y la recuperación por correo locales no cambian la contraseña corporativa.
 
 En **Ajustes**, revisar nombre, apariencia y cierre por inactividad. El valor inicial de inactividad es 30 minutos; la configuración se guarda en el navegador. El personal puede registrar su firma técnica para las actas. Las opciones disponibles dependen del rol.
 
-Antes de la primera operación, el administrador debe preparar los catálogos, habilitar los auxiliares con sus permisos y revisar el acceso al portal. La [matriz de permisos](roles-y-seguridad.md) explica qué acciones puede delegar.
+Antes de la primera operación, el administrador prepara los catálogos, registra su firma técnica y habilita los auxiliares con sus permisos. La [matriz de permisos](roles-y-seguridad.md) explica qué acciones puede delegar. El procedimiento de TI para activar USRINVTI y la gestión de cuentas se describen en [Jerarquía de usuarios](jerarquia-usuarios.md).
 
 ## 2. Navegación
 
-| Módulo                  | Uso principal                                                          |
-| ----------------------- | ---------------------------------------------------------------------- |
-| Panel                   | Resumen del inventario y alertas operativas                            |
-| Equipos                 | Registro, búsqueda, ficha técnica, estados e historial                 |
-| Empleados               | Datos del responsable, equipos, actas y acceso al portal               |
-| Actas                   | Entrega, devolución, cambio, firma y repositorio documental            |
-| Reabastecimiento        | Mínimos de stock, pedidos y recepción                                  |
-| Proveedores             | Directorio, artículos asociados y recepción directa de stock           |
-| Carga masiva            | Plantillas, validación e importación de inventario inicial             |
-| Estadísticas y reportes | Indicadores y exportación de información                               |
-| Catálogos               | Marcas, tipos de equipo, sedes, áreas y empresas                       |
-| Usuarios y auditoría    | Administración de auxiliares y consulta de eventos, solo administrador |
-| Mi portal               | Activos y actas del empleado, fallas y certificaciones                 |
+| Módulo                  | Uso principal                                                         |
+| ----------------------- | --------------------------------------------------------------------- |
+| Panel                   | Resumen del inventario y alertas operativas                           |
+| Equipos                 | Registro, búsqueda, ficha técnica, estados e historial                |
+| Empleados               | Datos del responsable, equipos, actas y acceso al portal              |
+| Actas                   | Entrega, devolución, cambio, firma y repositorio documental           |
+| Reabastecimiento        | Mínimos de stock, pedidos y recepción                                 |
+| Proveedores             | Directorio, artículos asociados y recepción directa de stock          |
+| Carga masiva            | Plantillas, validación e importación de inventario inicial            |
+| Estadísticas y reportes | Indicadores y exportación de información                              |
+| Catálogos               | Marcas, tipos de equipo, sedes, áreas y empresas                      |
+| Auxiliares y permisos   | Gestión compartida de auxiliares y sus permisos, solo administradores |
+| Administradores         | Alta, suspensión y reactivación de administradores, solo USRINVTI     |
+| Auditoría               | Consulta y exportación de eventos, solo USRINVTI                      |
+| Mi portal               | Activos y actas del empleado, fallas y certificaciones                |
+
+La navegación muestra únicamente los módulos del rol. USRINVTI ve Administradores y Auditoría, además de sus ajustes personales. Un administrador no puede abrir esas pantallas escribiendo su URL; un auxiliar tampoco puede abrir la gestión de usuarios. El historial de movimientos de equipos y actas sigue siendo parte de la operación y no equivale a la auditoría general.
 
 En equipos, empleados y actas, utilizar los filtros y la paginación para localizar registros. Una pantalla sin resultados puede deberse a los filtros o al alcance de la cuenta. Si aparece un error de consulta, reintentar; una lista conservada tras un fallo temporal puede representar la última lectura disponible.
 
@@ -141,6 +147,6 @@ Para reportar una falla, seleccionar el equipo, describir el problema y enviar. 
 
 Aplicar los filtros del módulo antes de exportar y comprobar fecha, alcance y cantidad de registros del archivo. El repositorio ofrece documentos individuales y descarga agrupada; las opciones de CSV, Excel o PDF dependen de la pantalla. Los reportes de análisis no reemplazan el PDF firmado de un acta.
 
-El administrador puede consultar auditoría y ampliar un evento para ver los cambios disponibles. La bitácora no se edita ni elimina desde la aplicación.
+Solo USRINVTI, como superadministrador, puede consultar auditoría, ampliar un evento y exportar los cambios disponibles. La bitácora no se edita ni elimina desde la aplicación. Los administradores y auxiliares autorizados conservan sus reportes e historiales operativos, sin acceder a esa bitácora.
 
 **Fuentes:** [rutas](../src/routes/_authenticated/), [constantes](../src/lib/constantes.ts), [importador](../src/components/ImportExcel.tsx), [pedidos](../src/components/Pedidos.tsx) y [firmas](../src/lib/firmas.functions.ts).

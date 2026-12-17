@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 
 /** Campañas de certificación anual de inventario (vista de mesa de ayuda). */
-export function Certificaciones({ admin, ownerId }: { admin: boolean; ownerId: string | null }) {
+export function Certificaciones({ admin, actorId }: { admin: boolean; actorId: string | null }) {
   const qc = useQueryClient();
   const [nombre, setNombre] = useState(`Certificación ${new Date().getFullYear()}`);
   const [limite, setLimite] = useState(hoyColombia(new Date(Date.now() + 30 * 864e5)));
@@ -60,12 +60,15 @@ export function Certificaciones({ admin, ownerId }: { admin: boolean; ownerId: s
   });
 
   async function crear() {
+    if (!admin || !actorId) return toast.error("Solo el Administrador puede crear campañas");
     if (!nombre.trim() || !limite) return toast.error("Complete nombre y fecha límite");
+    const owner = await supabase.rpc("my_owner_id");
+    if (owner.error || !owner.data) return toast.error("No se pudo verificar el ecosistema");
     const { error } = await supabase.from("certificaciones").insert({
       nombre: nombre.trim(),
       fecha_limite: limite,
-      owner_id: ownerId!,
-      creado_por: ownerId,
+      owner_id: owner.data,
+      creado_por: actorId,
     });
     if (error) return toast.error(errMsg(error));
     toast.success("Campaña lanzada. Los empleados la verán en su portal.");

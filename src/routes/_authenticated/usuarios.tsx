@@ -71,7 +71,7 @@ import {
 export const Route = createFileRoute("/_authenticated/usuarios")({
   head: () => ({
     meta: [
-      { title: "Usuarios y permisos — Finesa" },
+      { title: "Auxiliares y permisos — Finesa" },
       {
         name: "description",
         content: "Gestión de auxiliares de soporte y matriz de control de acceso (RBAC).",
@@ -280,6 +280,7 @@ function Usuarios() {
       : 100;
     return {
       total,
+      administradores: total - auxiliares.length,
       auxiliares: auxiliares.length,
       auxActivos,
       auxSuspendidos,
@@ -342,8 +343,8 @@ function Usuarios() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Usuarios y permisos"
-        desc="Administre su equipo de auxiliares de soporte, asigne perfiles de acceso granulares (RBAC) y audite su actividad."
+        title="Auxiliares y permisos"
+        desc="Los administradores comparten la gestión de auxiliares y asignan sus permisos operativos."
       >
         <div className="inline-flex items-center rounded-xl border border-border/80 bg-muted/40 p-1">
           <button
@@ -390,11 +391,13 @@ function Usuarios() {
               {kpis.total}
             </span>
             <span className="text-xs text-muted-foreground">
-              1 Admin · {kpis.auxiliares} {kpis.auxiliares === 1 ? "Auxiliar" : "Auxiliares"}
+              {kpis.administradores} Admin · {kpis.auxiliares}{" "}
+              {kpis.auxiliares === 1 ? "Auxiliar" : "Auxiliares"}
             </span>
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            Los administradores se asignan únicamente por SQL en Supabase.
+            Los administradores comparten la gestión de auxiliares. El superadministrador gestiona
+            las cuentas de administradores.
           </p>
         </div>
 
@@ -1462,20 +1465,6 @@ function FichaUsuarioSheet({
 }) {
   const esAdmin = !!u?.roles.includes("admin");
 
-  const actividad = useQuery({
-    queryKey: ["auditoria_usuario_detalle", u?.id],
-    enabled: !!u?.id,
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("auditoria")
-        .select("id, tabla, accion, detalle, created_at")
-        .eq("user_id", u!.id)
-        .order("created_at", { ascending: false })
-        .limit(12);
-      return data ?? [];
-    },
-  });
-
   return (
     <Sheet
       open={!!u}
@@ -1576,47 +1565,6 @@ function FichaUsuarioSheet({
                       </div>
                     );
                   })}
-                </div>
-              </div>
-
-              {/* Últimas acciones en Auditoría */}
-              <div className="space-y-2.5">
-                <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  <Activity className="h-3.5 w-3.5 text-primary" />
-                  Actividad reciente en bitácora de auditoría
-                </h3>
-                <div className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/80 bg-card">
-                  {actividad.isLoading ? (
-                    <p className="p-4 text-xs text-muted-foreground">Cargando actividad…</p>
-                  ) : !actividad.data?.length ? (
-                    <p className="p-4 text-xs text-muted-foreground">
-                      Sin registros recientes en la bitácora para este usuario.
-                    </p>
-                  ) : (
-                    actividad.data.map((ev) => (
-                      <div
-                        key={ev.id}
-                        className="flex items-start justify-between gap-3 px-4 py-2.5 text-xs"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="rounded border border-primary/25 bg-primary/10 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-primary">
-                              {ev.accion}
-                            </span>
-                            <span className="text-[11px] font-medium text-muted-foreground">
-                              {ev.tabla}
-                            </span>
-                          </div>
-                          {ev.detalle && (
-                            <p className="mt-1 truncate text-xs text-foreground">{ev.detalle}</p>
-                          )}
-                        </div>
-                        <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-                          {fmtFecha(ev.created_at, true)}
-                        </span>
-                      </div>
-                    ))
-                  )}
                 </div>
               </div>
             </div>

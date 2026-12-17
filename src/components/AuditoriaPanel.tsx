@@ -81,7 +81,7 @@ export function AuditoriaPanel() {
 
   const perfilesQ = useQuery({
     queryKey: ["auditoria", "perfiles"],
-    enabled: !!me?.isAdmin,
+    enabled: !!me?.isSuperAdmin,
     queryFn: async () => (await supabase.from("profiles").select("id, nombre, email")).data ?? [],
   });
   const nom = (id: string | null) => {
@@ -92,7 +92,7 @@ export function AuditoriaPanel() {
   // Carga ligera: omite los objetos pesados jsonb (antes y despues) de la lista principal
   const q = useQuery({
     queryKey: ["auditoria", tabla, desde, hasta, pag.desde, pag.tamano],
-    enabled: !!me?.isAdmin,
+    enabled: !!me?.isSuperAdmin,
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const { data, count, error } = await filtrar(
@@ -154,8 +154,10 @@ export function AuditoriaPanel() {
     );
   }
 
-  if (!me?.isAdmin)
-    return <p className="text-muted-foreground">Solo el Administrador puede ver la auditoría.</p>;
+  if (!me?.isSuperAdmin)
+    return (
+      <p className="text-muted-foreground">Solo el superadministrador puede ver la auditoría.</p>
+    );
   const filas = (q.data?.filas ?? []).map((r) => ({ ...r, usuario: nom(r.user_id) }));
 
   return (
