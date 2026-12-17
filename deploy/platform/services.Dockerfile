@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# Versions match the official Supabase Compose release reviewed on 2026-12-14.
+# Supabase baseline reviewed on 2026-12-14; imgproxy includes a security patch update.
 # Keep upstream entrypoints and restore each upstream runtime user after OS updates.
 FROM supabase/realtime:v2.177.1@sha256:d7592d8b5dc9dff915ffe4494b32b55cd3e3453f8a60a36ca24e0a97d46b600d AS realtime
 USER root
@@ -17,7 +17,7 @@ FROM envoyproxy/envoy:v1.39.6@sha256:1fde8efee875e4e4f6a39a90fe49d9338e1caacce57
 COPY deploy/platform/patch-os.sh /tmp/patch-os.sh
 RUN --mount=type=secret,id=corporate_ca,target=/usr/local/share/ca-certificates/corporate.crt sh /tmp/patch-os.sh && rm /tmp/patch-os.sh
 
-FROM ghcr.io/imgproxy/imgproxy:v4.0.25@sha256:cad8bfc8031d75efaeab622454f62a3e10dd1fe3a21056d40ab67aed812388cb AS imgproxy
+FROM ghcr.io/imgproxy/imgproxy:v4.0.27@sha256:16085e1d720e75f90df61eb4beaadb02726f32204a827419d38ccdf4d79301c4 AS imgproxy
 USER root
 COPY deploy/platform/patch-os.sh /tmp/patch-os.sh
 RUN --mount=type=secret,id=corporate_ca,target=/usr/local/share/ca-certificates/corporate.crt sh /tmp/patch-os.sh && rm /tmp/patch-os.sh
